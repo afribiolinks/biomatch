@@ -348,3 +348,11 @@ test('every configured source page is on that source\'s own domain', () => {
     assert.ok([s.domain, ...(s.also_domains || [])].some((d) => host === d || host.endsWith(`.${d}`)), `${p} not on ${s.domain}`);
   }
 });
+
+test('duplicate key keeps the query that identifies a course, drops tracking tags', async () => {
+  const { urlKey } = await import('../lib/pages.js');
+  assert.notEqual(urlKey('https://meetings.cshl.edu/courses.aspx?course=c-mcn'), urlKey('https://meetings.cshl.edu/courses.aspx?course=c-rna'));
+  assert.equal(urlKey('https://www.embo.org/funding/x/?utm_source=nl&utm_medium=email#apply'), 'embo.org/funding/x');
+  assert.equal(urlKey('http://Example.org/a/?id=5&fbclid=abc'), 'example.org/a?id=5');
+  assert.equal(urlKey('https://example.org/a?gclid=1&id=5'), 'example.org/a?id=5');
+});

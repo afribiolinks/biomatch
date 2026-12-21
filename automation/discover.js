@@ -5,6 +5,7 @@ import { config, requireSettings, skipUnlessConfigured } from './lib/config.js';
 import { db } from './lib/db.js';
 import { buildQueries, discover, normalizeCandidate, GeminiQuotaError } from './lib/gemini.js';
 import { discoverFromPages } from './lib/pagesDiscovery.js';
+import { urlKey } from './lib/pages.js';
 import { checkUrl } from './lib/linkcheck.js';
 import { createMailer } from './lib/mailer.js';
 import { alertTeam, summary } from './lib/team.js';
@@ -36,7 +37,7 @@ async function main() {
   const addCandidate = (c) => {
     const n = normalizeCandidate(c, { today, sources });
     if (!n.ok) { console.log(`  skip "${c.title}": ${n.reasons.join(', ')}`); return; }
-    const key = n.draft.url.replace(/^https?:\/\/(www\.)?/i, '').replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
+    const key = urlKey(n.draft.url);
     if (!byKey.has(key)) byKey.set(key, n.draft);
   };
 

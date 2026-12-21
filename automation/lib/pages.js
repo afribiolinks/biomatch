@@ -70,3 +70,17 @@ export async function fetchPage(url, { fetchImpl = fetch, timeoutMs = 20000 } = 
     clearTimeout(timer);
   }
 }
+
+// Same rule as public.normalize_url_key in the database: keep the query (it often
+// identifies the course), drop the fragment and tracking parameters.
+export function urlKey(u) {
+  return String(u || '')
+    .replace(/^https?:\/\/(www\.)?/i, '')
+    .replace(/#.*$/, '')
+    .replace(/([?&])(utm_[a-z_]+|fbclid|gclid|mc_cid|mc_eid)=[^&]*/gi, '$1')
+    .replace(/\?&+/g, '?')
+    .replace(/&{2,}/g, '&')
+    .replace(/[?&]+$/, '')
+    .replace(/\/+(\?|$)/, '$1')
+    .toLowerCase();
+}

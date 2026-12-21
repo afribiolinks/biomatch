@@ -174,3 +174,13 @@ select status = 'published' as fa_ok from opportunities where id = :'fa' \gset
 update app_settings set value = 'false' where key in ('publish_requires_admin', 'require_second_reviewer');
 
 \echo ALL GATE TESTS PASSED
+
+-- URL key keeps the query, drops tracking parameters (matches automation/lib/pages.js urlKey)
+do $$ begin
+  assert public.normalize_url_key('https://meetings.cshl.edu/courses.aspx?course=c-mcn')
+      <> public.normalize_url_key('https://meetings.cshl.edu/courses.aspx?course=c-rna'), 'query must count';
+  assert public.normalize_url_key('https://www.embo.org/funding/x/?utm_source=nl&utm_medium=email#apply') = 'embo.org/funding/x', 'tracking stripped';
+  assert public.normalize_url_key('http://Example.org/a/?id=5&fbclid=abc') = 'example.org/a?id=5', 'fbclid stripped';
+  assert public.normalize_url_key('https://example.org/a?gclid=1&id=5') = 'example.org/a?id=5', 'leading tracking stripped';
+  raise notice 'URL KEY TESTS PASSED';
+end $$;
