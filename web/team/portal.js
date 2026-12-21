@@ -27,7 +27,14 @@ function toast(msg, err=false) {
   const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : '');
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), err ? 7000 : 3500);
 }
-const friendly = (e) => (e?.message || String(e)).replace(/^.*?ERROR:\s*/,'');
+const friendly = (e) => (e?.code === '23505' || /dedupe_key/.test(e?.message || ''))
+  ? 'This link is already in BioMatch. Search for it in the lists instead of adding it again.'
+  : (e?.message || String(e)).replace(/^.*?ERROR:\s*/,'');
+// Same rule as public.normalize_url_key: keep the query, drop fragment and tracking tags.
+const urlKey = (u) => String(u || '').replace(/^https?:\/\/(www\.)?/i, '').replace(/#.*$/, '')
+  .replace(/([?&])(utm_[a-z_]+|fbclid|gclid|mc_cid|mc_eid)=[^&]*/gi, '$1').replace(/\?&+/g, '?')
+  .replace(/&{2,}/g, '&').replace(/[?&]+$/, '').replace(/\/+(\?|$)/, '$1').toLowerCase();
+const STATUS_WORDS = { draft:'Needs review', needs_review:'Needs review', verified:'Verified', published:'Live', rejected:'Rejected', expired:'Expired' };
 
 // ---------- auth & inactivity ----------
 const IDLE_MS = 30 * 60 * 1000;
@@ -333,6 +340,8 @@ $('#list').addEventListener('submit', async (e) => {
     disciplines: fd.getAll('disciplines'), career_stages: fd.getAll('career_stages'),
   };
   if (!row.disciplines.length) return toast('Tick at least one discipline', true);
+  const same = (state.items || []).find((o) => o.id !== f.dataset.form && urlKey(o.url) === urlKey(url));
+  if (same) return toast(`This link is already in BioMatch: "${same.title}" (${STATUS_WORDS[same.status] || same.status}). Open that one instead of adding it again.`, true);
   const res = f.dataset.form === 'new'
     ? await sb.from('opportunities').insert({ ...row, origin:'manual' })
     : await sb.from('opportunities').update(row).eq('id', f.dataset.form);
