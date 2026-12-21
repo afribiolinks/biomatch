@@ -7,7 +7,9 @@ async function call(path, { method = 'GET', body, headers = {} } = {}) {
     method,
     headers: {
       apikey: config.supabaseServiceKey,
-      Authorization: `Bearer ${config.supabaseServiceKey}`,
+      // Legacy service_role keys are JWTs ("eyJ…") and also go in Authorization;
+      // new secret keys (sb_secret_…) go in the apikey header only.
+      ...(String(config.supabaseServiceKey).startsWith('eyJ') ? { Authorization: `Bearer ${config.supabaseServiceKey}` } : {}),
       'Content-Type': 'application/json',
       ...headers,
     },
