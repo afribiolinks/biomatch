@@ -93,7 +93,8 @@ async function main() {
 | ${queries.length} | ${found} | ${counts.inserted} | ${counts.reopened} | ${counts.skipped} | ${errors.length} |
 ${config.dryRun ? '\n_Dry run: nothing was written or emailed._' : ''}`);
 
-  if (errors.length && errors.length === queries.length) process.exit(1);
+  // Fail the run (red in GitHub) when Gemini refused us or every search failed.
+  if (found === 0 && errors.length) process.exit(1);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
