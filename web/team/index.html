@@ -48,6 +48,8 @@
   .url { word-break:break-all; font-size:13px; }
   .claimed { background:#fff6e5; border:1px solid #f3d9a4; color:var(--amber); padding:4px 8px; border-radius:6px; font-size:13px; display:inline-block; margin-top:6px; }
   #login { max-width:380px; margin:60px auto; }
+  .btn-link { border:1px solid var(--line); border-radius:6px; padding:7px 12px; color:var(--green); text-decoration:none; font-weight:600; background:#fff; }
+  .btn-link:hover { border-color:var(--green); }
   table.imp { width:100%; border-collapse:collapse; font-size:13px; margin:10px 0; }
   table.imp th, table.imp td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
   table.imp th { background:#f3f6f9; font-weight:600; }
@@ -59,7 +61,7 @@
 <header>
   <img src="../assets/afribiolink-emblem.webp" alt="Afribiolink Scientific" width="48" height="36">
   <div><h1>BioMatch Team Portal</h1><div class="sub">Afribiolink Scientific · editorial verification</div></div>
-  <div class="who hidden" id="who"><span id="whoName"></span><button id="signOut">Sign out</button></div>
+  <div class="who hidden" id="who"><a class="btn-link" href="BioMatch-Opportunity-Template.xlsx" download>Download Excel template</a><span id="whoName"></span><button id="signOut">Sign out</button></div>
 </header>
 
 <main>
