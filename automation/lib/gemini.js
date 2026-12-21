@@ -46,20 +46,46 @@ const RESPONSE_SCHEMA = {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Raised when Google refuses the key outright (no quota, billing or region problem).
+// Retrying cannot help, so discover.js stops the whole run with Google's own message.
+export class GeminiQuotaError extends Error {}
+
+const describe = (status, json) => {
+  const e = json?.error || {};
+  const quota = (e.details || []).flatMap((d) => d.violations || []).map((v) => v.quotaId || v.quotaMetric).filter(Boolean);
+  return `Gemini ${status} ${e.status || ''}: ${String(e.message || JSON.stringify(json)).slice(0, 500)}${quota.length ? ` [quota: ${[...new Set(quota)].join(', ')}]` : ''}`;
+};
+const retryDelayMs = (json) => {
+  const d = (json?.error?.details || []).find((x) => String(x['@type'] || '').includes('RetryInfo'))?.retryDelay;
+  const sec = d ? parseFloat(d) : NaN;
+  return Number.isFinite(sec) ? Math.min(sec, 90) * 1000 : null;
+};
+
 async function generate(body, { fetchImpl = fetch, cfg = config } = {}) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${cfg.geminiModel}:generateContent`;
+  let last = '';
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await fetchImpl(url, {
       method: 'POST',
       headers: { 'x-goog-api-key': cfg.geminiApiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if (res.status === 429 || res.status >= 500) { await sleep(20000 * (attempt + 1)); continue; }
-    const json = await res.json();
-    if (!res.ok) throw new Error(`Gemini ${res.status}: ${JSON.stringify(json).slice(0, 400)}`);
-    return (json.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+    const json = await res.json().catch(() => ({}));
+    if (res.ok) return (json.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+    last = describe(res.status, json);
+    const msg = JSON.stringify(json).toLowerCase();
+    // No allowance at all, per-day quota used up, billing or location problems: stop now.
+    if ([400, 401, 403, 404].includes(res.status)
+        || (res.status === 429 && /limit: 0|per ?day|perday|billing|free_tier|free tier|not available|location/.test(msg))) {
+      throw new GeminiQuotaError(last);
+    }
+    if (res.status === 429 || res.status >= 500) {
+      await sleep(retryDelayMs(json) ?? 20000 * (attempt + 1));
+      continue;
+    }
+    throw new Error(last);
   }
-  throw new Error('Gemini: too many retries');
+  throw new Error(`Gemini: still refused after 3 tries. Last reply: ${last}`);
 }
 
 export function buildQueries(sources, { now = new Date(), max = 20 } = {}) {

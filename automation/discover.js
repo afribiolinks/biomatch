@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { config, requireSettings, skipUnlessConfigured } from './lib/config.js';
 import { db } from './lib/db.js';
-import { buildQueries, discover, normalizeCandidate } from './lib/gemini.js';
+import { buildQueries, discover, normalizeCandidate, GeminiQuotaError } from './lib/gemini.js';
 import { checkUrl } from './lib/linkcheck.js';
 import { createMailer } from './lib/mailer.js';
 import { alertTeam, summary } from './lib/team.js';
@@ -41,6 +41,14 @@ async function main() {
     } catch (e) {
       errors.push({ query: q.label, error: e.message });
       console.error(`✗ ${q.label}: ${e.message}`);
+      // Stop early if Google refuses the key, or the first three searches all fail:
+      // repeating the same refusal for every query only burns the 45-minute job limit.
+      const allFailed = errors.length >= 3 && found === 0 && errors.length === queries.indexOf(q) + 1;
+      if (e instanceof GeminiQuotaError || allFailed) {
+        console.log(`::error title=Gemini refused the request::${e.message}`);
+        console.log('::notice title=What to check::In Google AI Studio (aistudio.google.com) open your API key\'s project and look at Rate limits / Usage. If the free allowance for this model is 0, either set the GitHub variable GEMINI_MODEL to another model (e.g. gemini-2.5-flash) or enable billing on that project.');
+        break;
+      }
     }
     await sleep(4000); // stay well inside free-tier rate limits
   }
