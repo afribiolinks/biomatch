@@ -12,7 +12,7 @@ const sources = JSON.parse(readFileSync(new URL('./config/sources.json', import.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
-  skipUnlessConfigured('Weekly discovery', 'geminiApiKey', ...(config.dryRun ? [] : ['supabaseUrl', 'supabaseServiceKey', 'brevoApiKey']));
+  skipUnlessConfigured('Weekly discovery', 'geminiApiKey', ...(config.dryRun ? [] : ['supabaseUrl', 'supabaseServiceKey']));
   requireSettings('geminiApiKey');
   const today = new Date().toISOString().slice(0, 10);
   const queries = buildQueries(sources, { max: config.maxQueries });
@@ -68,8 +68,9 @@ async function main() {
     await db.update('crawl_runs', `id=eq.${run.id}`, {
       finished_at: new Date().toISOString(), found, ...counts, errors,
     });
-    const mailer = createMailer();
-    await alertTeam(mailer, {
+    if (!config.brevoApiKey) {
+      console.log(`::notice title=Team email skipped::${newItems.length} new draft(s) are in the Team Portal. Add BREVO_API_KEY to also email the team.`);
+    } else await alertTeam(createMailer(), {
       heading: `BioMatch: ${newItems.length} new draft${newItems.length === 1 ? '' : 's'} ready for review`,
       intro: 'The weekly search found the opportunities below. Please Open & Inspect each link, verify, then publish or reject. Items published by Tuesday or Friday 08:00 WAT go into that morning\'s digest.',
       items: newItems,
