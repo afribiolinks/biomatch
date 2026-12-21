@@ -267,3 +267,84 @@ test('template, database import and website use the same disciplines', () => {
   const sql = readFileSync(new URL('../../supabase/migrations/20261221125800_excel_import.sql', import.meta.url), 'utf8');
   for (const d of webTax.DISCIPLINES) assert.ok(sql.includes(`'${d}'`), `import function missing ${d}`);
 });
+
+// ---- Free-tier discovery: read official pages (lib/pages.js, lib/pagesDiscovery.js) ----
+import { htmlToText } from '../lib/pages.js';
+import { discoverFromPages } from '../lib/pagesDiscovery.js';
+
+test('page text keeps links as absolute URLs and drops scripts', () => {
+  const { text, links } = htmlToText(`<html><head><title>x</title><script>var a="<a href='/evil'>"</script></head>
+    <body><h2>Courses</h2><p><a href="/event/genomics-africa/">Genomics &amp; Africa</a> Applications close 25 January 2027</p></body></html>`,
+  'https://coursesandconferences.wellcomeconnectingscience.org/our-events/courses/');
+  assert.match(text, /Genomics & Africa \[link: https:\/\/coursesandconferences\.wellcomeconnectingscience\.org\/event\/genomics-africa\/\]/);
+  assert.match(text, /25 January 2027/);
+  assert.ok(!text.includes('evil'));
+  assert.ok(links.has('https://coursesandconferences.wellcomeconnectingscience.org/event/genomics-africa'));
+});
+
+function fakeWeb(pages) {
+  return async (url) => {
+    const body = pages[url];
+    if (!body) return { ok: false, status: 404, headers: new Headers(), text: async () => '' };
+    return { ok: true, status: 200, url, headers: new Headers({ 'content-type': 'text/html' }), text: async () => body };
+  };
+}
+const pad = '<p>' + 'BioMatch test page text. '.repeat(20) + '</p>';
+function fakeGemini(byPage, { refuse = false } = {}) {
+  const calls = [];
+  const fn = async (_url, init) => {
+    const prompt = JSON.parse(init.body).contents[0].parts[0].text;
+    const page = prompt.match(/Page address: (\S+)/)[1];
+    calls.push(page);
+    if (refuse) return { ok: false, status: 429, json: async () => ({ error: { status: 'RESOURCE_EXHAUSTED', message: 'Quota exceeded, limit: 0' } }) };
+    assert.ok(!JSON.parse(init.body).tools, 'page mode must not use Google Search');
+    return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(byPage[page] || []) }] } }] }) };
+  };
+  fn.calls = calls;
+  return fn;
+}
+
+test('page discovery keeps official links, drops invented ones, and follows links for missing deadlines', async () => {
+  const list = 'https://coursesandconferences.wellcomeconnectingscience.org/our-events/global-training/';
+  const detail = 'https://coursesandconferences.wellcomeconnectingscience.org/event/genome-analysis-asia/';
+  const src = { sources: [{ name: 'Wellcome Connecting Science', domain: 'wellcomeconnectingscience.org', pages: [list] }], disciplines: sources.disciplines };
+  const pageFetch = fakeWeb({
+    [list]: `<a href="/event/gut-microbiome-africa/">Gut microbiome Africa</a> <a href="${detail}">Genome analysis Asia</a>${pad}`,
+    [detail]: `<h1>Genome analysis Asia</h1> Application deadline 22 February 2027 ${pad}`,
+  });
+  const geminiFetch = fakeGemini({
+    [list]: [
+      { title: 'Human Gut Microbiome Metagenomics - Africa', url: '/event/gut-microbiome-africa/', opportunity_type: 'Training / Short Course', deadline: '2027-01-25', disciplines: ['Microbiology'] },
+      { title: 'Genome Sequence Analysis - Asia', url: detail, opportunity_type: 'Training / Short Course', deadline: '' },
+      { title: 'Invented elsewhere', url: 'https://scholarship-blog.example/fake', opportunity_type: 'Workshop', deadline: '2027-03-01' },
+    ],
+    [detail]: [{ title: 'Genome Sequence Analysis - Asia', url: detail, opportunity_type: 'Training / Short Course', deadline: '2027-02-22', location: 'Asia' }],
+  });
+  const r = await discoverFromPages({ sources: src, today: '2026-12-21', cfg: { maxPages: 30, maxDetailPages: 5, geminiDelayMs: 0 },
+    pageFetch, geminiFetch, wait: async () => {}, log: () => {} });
+  assert.equal(r.stopped, null);
+  assert.deepEqual(r.candidates.map((c) => [c.title, c.deadline]), [
+    ['Human Gut Microbiome Metagenomics - Africa', '2027-01-25'],
+    ['Genome Sequence Analysis - Asia', '2027-02-22'],
+  ]);
+  assert.equal(r.candidates[0].url, 'https://coursesandconferences.wellcomeconnectingscience.org/event/gut-microbiome-africa/', 'relative link made absolute');
+  assert.equal(r.candidates[0].provider, 'Wellcome Connecting Science');
+  assert.equal(geminiFetch.calls.length, 2, 'one listing call + one detail call');
+});
+
+test('page discovery stops at once when Google refuses the key', async () => {
+  const p1 = 'https://twas.org/opportunities/fellowships';
+  const src = { sources: [{ name: 'TWAS', domain: 'twas.org', pages: [p1, 'https://twas.org/other'] }], disciplines: sources.disciplines };
+  const geminiFetch = fakeGemini({}, { refuse: true });
+  const r = await discoverFromPages({ sources: src, today: '2026-12-21', cfg: { geminiDelayMs: 0 },
+    pageFetch: fakeWeb({ [p1]: pad, 'https://twas.org/other': pad }), geminiFetch, wait: async () => {}, log: () => {} });
+  assert.ok(r.stopped);
+  assert.equal(geminiFetch.calls.length, 1);
+});
+
+test('every configured source page is on that source\'s own domain', () => {
+  for (const s of sources.sources) for (const p of s.pages || []) {
+    const host = new URL(p).hostname.replace(/^www\./, '');
+    assert.ok([s.domain, ...(s.also_domains || [])].some((d) => host === d || host.endsWith(`.${d}`)), `${p} not on ${s.domain}`);
+  }
+});

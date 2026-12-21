@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { config, requireSettings, skipUnlessConfigured } from './lib/config.js';
 import { db } from './lib/db.js';
 import { buildQueries, discover, normalizeCandidate, GeminiQuotaError } from './lib/gemini.js';
+import { discoverFromPages } from './lib/pagesDiscovery.js';
 import { checkUrl } from './lib/linkcheck.js';
 import { createMailer } from './lib/mailer.js';
 import { alertTeam, summary } from './lib/team.js';
@@ -15,42 +16,60 @@ async function main() {
   skipUnlessConfigured('Weekly discovery', 'geminiApiKey', ...(config.dryRun ? [] : ['supabaseUrl', 'supabaseServiceKey']));
   requireSettings('geminiApiKey');
   const today = new Date().toISOString().slice(0, 10);
-  const queries = buildQueries(sources, { max: config.maxQueries });
+  const pagesMode = config.discoveryMode !== 'search';
+  const queries = pagesMode ? [] : buildQueries(sources, { max: config.maxQueries });
+  const units = pagesMode ? sources.sources.reduce((n, s) => n + (s.pages || []).length, 0) : queries.length;
+  console.log(`Mode: ${pagesMode ? 'reading official pages' : 'Google Search grounding'} · model ${config.geminiModel}`);
 
   let run = null;
   if (!config.dryRun) {
     const expired = await db.rpc('expire_past_deadlines');
     console.log(`Expired ${expired} past-deadline item(s).`);
-    [run] = await db.insert('crawl_runs', [{ queries: queries.length }]);
+    [run] = await db.insert('crawl_runs', [{ queries: units }]);
   }
 
   const errors = [];
   const byKey = new Map();
   let found = 0;
-  for (const q of queries) {
-    try {
-      const raw = await discover(q, { today, disciplines: sources.disciplines });
-      found += raw.length;
-      for (const c of raw) {
-        const n = normalizeCandidate(c, { today, sources });
-        if (!n.ok) { console.log(`  skip "${c.title}": ${n.reasons.join(', ')}`); continue; }
-        const key = n.draft.url.replace(/^https?:\/\/(www\.)?/i, '').replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
-        if (!byKey.has(key)) byKey.set(key, n.draft);
+  let unitsDone = 0;
+  let quotaError = null;
+  const addCandidate = (c) => {
+    const n = normalizeCandidate(c, { today, sources });
+    if (!n.ok) { console.log(`  skip "${c.title}": ${n.reasons.join(', ')}`); return; }
+    const key = n.draft.url.replace(/^https?:\/\/(www\.)?/i, '').replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
+    if (!byKey.has(key)) byKey.set(key, n.draft);
+  };
+
+  if (pagesMode) {
+    const r = await discoverFromPages({ sources, today, cfg: config });
+    found = r.candidates.length;
+    unitsDone = r.pagesRead;
+    errors.push(...r.errors);
+    r.notes.forEach((n) => console.log(`::notice::${n}`));
+    r.candidates.forEach(addCandidate);
+    quotaError = r.stopped;
+    console.log(`Read ${r.pagesRead} page(s) with ${r.geminiCalls} Gemini request(s).`);
+  } else {
+    for (const q of queries) {
+      unitsDone++;
+      try {
+        const raw = await discover(q, { today, disciplines: sources.disciplines });
+        found += raw.length;
+        raw.forEach(addCandidate);
+        console.log(`✓ ${q.label}: ${raw.length} found`);
+      } catch (e) {
+        errors.push({ query: q.label, error: e.message });
+        console.error(`✗ ${q.label}: ${e.message}`);
+        const allFailed = errors.length >= 3 && found === 0 && errors.length === unitsDone;
+        if (e instanceof GeminiQuotaError || allFailed) { quotaError = e; break; }
       }
-      console.log(`✓ ${q.label}: ${raw.length} found`);
-    } catch (e) {
-      errors.push({ query: q.label, error: e.message });
-      console.error(`✗ ${q.label}: ${e.message}`);
-      // Stop early if Google refuses the key, or the first three searches all fail:
-      // repeating the same refusal for every query only burns the 45-minute job limit.
-      const allFailed = errors.length >= 3 && found === 0 && errors.length === queries.indexOf(q) + 1;
-      if (e instanceof GeminiQuotaError || allFailed) {
-        console.log(`::error title=Gemini refused the request::${e.message}`);
-        console.log('::notice title=What to check::In Google AI Studio (aistudio.google.com) open your API key\'s project and look at Rate limits / Usage. If the free allowance for this model is 0, either set the GitHub variable GEMINI_MODEL to another model (e.g. gemini-2.5-flash) or enable billing on that project.');
-        break;
-      }
+      await sleep(4000);
     }
-    await sleep(4000); // stay well inside free-tier rate limits
+  }
+
+  if (quotaError) {
+    console.log(`::error title=Gemini refused the request::${quotaError.message}`);
+    console.log(`::notice title=What to check::Open aistudio.google.com/rate-limit with the account that owns the key and look at the limits for ${config.geminiModel}. ${pagesMode ? 'Page-reading mode does not use Google Search, so it should work on the free tier: if this model shows 0, set the GitHub variable GEMINI_MODEL to a model that has free requests.' : 'Search mode needs a billing-enabled project; remove the DISCOVERY_MODE variable to go back to free page-reading mode.'}`);
   }
 
   const counts = { inserted: 0, reopened: 0, skipped: 0 };
@@ -80,7 +99,7 @@ async function main() {
       console.log(`::notice title=Team email skipped::${newItems.length} new draft(s) are in the Team Portal. Add BREVO_API_KEY to also email the team.`);
     } else await alertTeam(createMailer(), {
       heading: `BioMatch: ${newItems.length} new draft${newItems.length === 1 ? '' : 's'} ready for review`,
-      intro: 'The weekly search found the opportunities below. Please Open & Inspect each link, verify, then publish or reject. Items published by Tuesday or Friday 08:00 WAT go into that morning\'s digest.',
+      intro: 'This week\'s check of the institutions\' own pages found the opportunities below. Please Open & Inspect each link, verify, then publish or reject. Items published by Tuesday or Friday 08:00 WAT go into that morning\'s digest.',
       items: newItems,
     });
   } else {
@@ -88,13 +107,13 @@ async function main() {
   }
 
   summary(`## BioMatch weekly discovery — ${today}
-| Queries | Found | New drafts | Re-opened | Already known | Errors |
+| ${pagesMode ? 'Pages read' : 'Searches'} | Found | New drafts | Re-opened | Already known | Errors |
 |---|---|---|---|---|---|
-| ${queries.length} | ${found} | ${counts.inserted} | ${counts.reopened} | ${counts.skipped} | ${errors.length} |
+| ${unitsDone} | ${found} | ${counts.inserted} | ${counts.reopened} | ${counts.skipped} | ${errors.length} |
 ${config.dryRun ? '\n_Dry run: nothing was written or emailed._' : ''}`);
 
-  // Fail the run (red in GitHub) when Gemini refused us or every search failed.
-  if (found === 0 && errors.length) process.exit(1);
+  // Fail the run (red in GitHub) when Gemini refused us or every page/search failed.
+  if (quotaError || (found === 0 && unitsDone > 0 && errors.length >= unitsDone)) process.exit(1);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

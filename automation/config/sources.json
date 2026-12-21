@@ -1,53 +1,95 @@
 {
-  "_comment": "Edit freely. 'sources' are searched every week. 'disciplines' rotate weekly. Only domains in trusted_domains get the 'trusted' badge in the Team Portal — anything else needs extra scrutiny.",
+  "_comment": "Weekly discovery reads each source's 'pages' (official pages that list open calls) and keeps only links on that source's domain (or 'also_domains'). Sources with no pages are skipped in the default mode; add pages to include them. trusted_domains gives the 'trusted' badge in the Team Portal; blocked_domains are never imported.",
   "sources": [
     {
       "name": "EMBO",
-      "domain": "embo.org"
+      "domain": "embo.org",
+      "pages": [
+        "https://www.embo.org/funding/fellowships-grants-and-career-support/postdoctoral-fellowships/",
+        "https://www.embo.org/funding/fellowships-grants-and-career-support/scientific-exchange-grants/"
+      ]
     },
     {
       "name": "Cold Spring Harbor Laboratory meetings & courses",
-      "domain": "cshl.edu"
+      "domain": "cshl.edu",
+      "pages": [
+        "https://meetings.cshl.edu/courseshome.aspx"
+      ]
     },
     {
       "name": "TWAS – The World Academy of Sciences",
-      "domain": "twas.org"
+      "domain": "twas.org",
+      "pages": [
+        "https://twas.org/opportunities/fellowships"
+      ]
     },
     {
       "name": "Wellcome Connecting Science courses & conferences",
-      "domain": "wellcomeconnectingscience.org"
+      "domain": "wellcomeconnectingscience.org",
+      "pages": [
+        "https://coursesandconferences.wellcomeconnectingscience.org/our-events/courses/",
+        "https://coursesandconferences.wellcomeconnectingscience.org/our-events/global-training/",
+        "https://coursesandconferences.wellcomeconnectingscience.org/our-events/conferences/",
+        "https://coursesandconferences.wellcomeconnectingscience.org/our-events/online-courses/"
+      ]
     },
     {
       "name": "The Company of Biologists travel grants",
-      "domain": "biologists.com"
+      "domain": "biologists.com",
+      "pages": [
+        "https://www.biologists.com/travelling-fellowships/",
+        "https://www.biologists.com/grants/bio-global-south-conference-travel-grants/",
+        "https://www.biologists.com/grants/dmm-conference-travel-grants/"
+      ]
     },
     {
       "name": "Royal Society of Biology",
-      "domain": "rsb.org.uk"
+      "domain": "rsb.org.uk",
+      "pages": []
     },
     {
       "name": "African Academy of Sciences",
-      "domain": "aasciences.africa"
+      "domain": "aasciences.africa",
+      "pages": []
     },
     {
       "name": "EMBL courses and conferences",
-      "domain": "embl.org"
+      "domain": "embl.org",
+      "pages": [
+        "https://www.embl.org/events/"
+      ],
+      "also_domains": [
+        "ebi.ac.uk"
+      ]
     },
     {
       "name": "ICGEB fellowships",
-      "domain": "icgeb.org"
+      "domain": "icgeb.org",
+      "pages": [
+        "https://www.icgeb.org/fellowship/",
+        "https://www.icgeb.org/meeting-and-courses/"
+      ]
     },
     {
       "name": "IBRO grants and schools",
-      "domain": "ibro.org"
+      "domain": "ibro.org",
+      "pages": [
+        "https://ibro.org/grants/grants-calendar/"
+      ]
     },
     {
       "name": "DAAD scholarships (life sciences)",
-      "domain": "daad.de"
+      "domain": "daad.de",
+      "pages": []
     },
     {
       "name": "FEBS fellowships and courses",
-      "domain": "febs.org"
+      "domain": "febs.org",
+      "pages": [
+        "https://www.febs.org/funding/fellowships/",
+        "https://www.febs.org/listings/advanced-courses/",
+        "https://www.febs.org/events/advanced-courses/febs-youth-travel-fund-grants/"
+      ]
     }
   ],
   "disciplines": [
@@ -92,7 +134,8 @@
     "sanbi.ac.za",
     "nrf.ac.za",
     "mastercardfdn.org",
-    "schmidtsciencefellows.org"
+    "schmidtsciencefellows.org",
+    "ebi.ac.uk"
   ],
   "blocked_domains": [
     "opportunitydesk.org",

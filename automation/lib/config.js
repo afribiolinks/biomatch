@@ -10,8 +10,13 @@ export const config = {
 
   geminiApiKey: env('GEMINI_API_KEY'),
   // Model is configurable because Google renames/retires models regularly.
-  geminiModel: env('GEMINI_MODEL', 'gemini-flash-latest'),
-  maxQueries: Number(env('DISCOVERY_MAX_QUERIES', '20')),
+  geminiModel: env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+  maxQueries: Number(env('DISCOVERY_MAX_QUERIES', '20')),   // search mode only
+  // 'pages' (default, free): read each source's official pages. 'search': Google Search grounding (needs billing).
+  discoveryMode: env('DISCOVERY_MODE', 'pages'),
+  maxPages: Number(env('DISCOVERY_MAX_PAGES', '30')),
+  maxDetailPages: Number(env('DISCOVERY_MAX_DETAIL_PAGES', '15')),
+  geminiDelayMs: Number(env('GEMINI_DELAY_MS', '6500')),
 
   brevoApiKey: env('BREVO_API_KEY'),
   senderEmail: env('SENDER_EMAIL', 'contact@afribiolinks.com'),

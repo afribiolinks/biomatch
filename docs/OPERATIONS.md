@@ -59,14 +59,22 @@ Roles are set in the `team_members` table (`role` = `reviewer` or `admin`). Both
 
 Changing the **URL, title, deadline or eligibility** of any item clears its verification. A live item is taken down until someone re-verifies it. This is deliberate: students only ever see details a person has checked.
 
-## Tuning the search
+## Tuning the weekly search
 
-Edit `automation/config/sources.json`:
-- `sources`: institutions searched every week.
-- `disciplines`: rotated through the remaining weekly search slots.
-- `trusted_domains` / `blocked_domains`: badges and automatic exclusion of aggregator sites.
+Every Monday BioMatch **reads the institutions' own pages** listed in `automation/config/sources.json` and asks Gemini to pull out the calls that are open. It doesn't search the web, so it runs on Gemini's free tier, and every link comes from the institution's own site. Links that point anywhere else are dropped. When a listing page gives a title but no deadline, BioMatch opens that call's own page to find it (up to 15 a week).
 
-If you change the **disciplines list**, update `web/shared/taxonomy.js` and `supabase/functions/_shared/taxonomy.ts` to match. The tests fail until all three agree. Funded fellowships found by the search are filed as *Full Scholarship*, since the 7 BioMatch types have no separate "Fellowship".
+**To add a source:** add an entry with `name`, `domain` and `pages`, the official page(s) that *list* open calls (a fellowships page, a courses page). Pick pages that show the calls in normal text; pages that only load their list with JavaScript come back empty, and the run log says so ("page had no readable text").
+
+```json
+{ "name": "Example Institute", "domain": "example.org",
+  "pages": ["https://www.example.org/fellowships/", "https://www.example.org/courses/"] }
+```
+
+Currently skipped (no readable listing page yet): Royal Society of Biology, African Academy of Sciences, DAAD.
+
+Optional GitHub **variables**: `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), `DISCOVERY_MAX_PAGES` (default 30), `DISCOVERY_MODE=search` (Google Search instead of page reading; needs a billing-enabled Gemini project).
+
+`disciplines` must match `web/shared/taxonomy.js` and `supabase/functions/_shared/taxonomy.ts` (the tests check this). Funded fellowships are filed as *Full Scholarship*, because the 7 BioMatch types have no separate "Fellowship".
 
 ## Running things by hand
 

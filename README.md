@@ -14,8 +14,8 @@ No student accounts or passwords, and nothing to pay at the current scale.
 ## How it runs (fully automated except the human check)
 
 ```
- Mon 05:17 WAT   Weekly search (Gemini + Google Search)  ──►  drafts in Team Portal
-                 + automatic link diagnostics                 + email to the team
+ Mon 05:17 WAT   Weekly check of institutions' own pages ──►  drafts in Team Portal
+                 (Gemini reads each page, free tier)          + link diagnostics
                                      │
  Mon–Fri         Team: 1 Open & Inspect ─► 2 Verify ─► 3 Approve & Publish
                  (enforced by the database: no step can be skipped, by anyone)

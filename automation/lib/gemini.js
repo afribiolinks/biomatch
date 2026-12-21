@@ -1,8 +1,8 @@
-// Discovery with Gemini, in two calls per query:
-//   1) grounded Google Search -> free-text findings (with official URLs)
-//   2) no tools -> strict JSON via responseSchema
-// Two calls are used because combining search grounding with structured output has
-// been unreliable (unsupported on older models, empty grounding metadata on newer ones).
+// Gemini helpers for weekly discovery.
+//  * extractFromPage(): DEFAULT. BioMatch fetches an institution's own page and Gemini only
+//    reads it and returns the open calls as JSON. No web search, so it works on the free tier.
+//  * discover(): optional "search" mode (DISCOVERY_MODE=search). Uses Grounding with Google
+//    Search, which Google offers only on paid (billing-enabled) projects for Gemini 3 models.
 import { config } from './config.js';
 import { hostOf, isTrustedHost } from './linkcheck.js';
 
@@ -129,6 +129,37 @@ ${findings}` }] }],
   }, { fetchImpl, cfg });
 
   try { return JSON.parse(json); } catch { return []; }
+}
+
+// Read one official page and return the open calls on it.
+export async function extractFromPage({ source, pageUrl, text, today, disciplines }, { fetchImpl, cfg } = {}) {
+  const json = await generate({
+    contents: [{ role: 'user', parts: [{ text: `You are reading a page from the official website of ${source.name} (${source.domain}).
+Page address: ${pageUrl}
+Today is ${today}.
+
+List every opportunity on this page that students or researchers can apply for and whose application deadline is after ${today}: fellowships, scholarships, studentships, research internships, training courses, workshops, summer schools, conferences that offer bursaries, and travel grants.
+
+Rules:
+- Use only facts written on the page. Never guess or invent anything.
+- provider: "${source.name}" unless the page names a different organiser.
+- url: the link written on the page for that specific opportunity (links appear as [link: ...]). If this page itself is the opportunity, use the page address. Never make up a link.
+- deadline: the application deadline as YYYY-MM-DD. For conferences use the bursary or travel-grant deadline if there is one, otherwise the registration deadline. If no deadline is written, use "".
+- Leave out anything marked closed, events that have already happened, and money meant for organisations to run meetings or courses.
+- opportunity_type must be one of: ${OPPORTUNITY_TYPES.join('; ')}. Funded fellowships and studentships are "Full Scholarship".
+- disciplines: pick from ${[...disciplines, 'All Life Sciences'].join('; ')}. Use "All Life Sciences" when any life-science field may apply.
+- career_stages: only stages the page states or clearly implies.
+- eligibility: one short sentence; say whether applicants from African or low/middle-income countries can apply if the page says so.
+- Return [] if there is nothing open.
+
+PAGE TEXT:
+${text}` }] }],
+    generationConfig: { responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA, temperature: 0 },
+  }, { fetchImpl, cfg });
+  try {
+    const out = JSON.parse(json);
+    return Array.isArray(out) ? out : [];
+  } catch { return []; }
 }
 
 export function normalizeCandidate(c, { today, sources }) {
