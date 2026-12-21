@@ -1,0 +1,152 @@
+// Discovery with Gemini, in two calls per query:
+//   1) grounded Google Search -> free-text findings (with official URLs)
+//   2) no tools -> strict JSON via responseSchema
+// Two calls are used because combining search grounding with structured output has
+// been unreliable (unsupported on older models, empty grounding metadata on newer ones).
+import { config } from './config.js';
+import { hostOf, isTrustedHost } from './linkcheck.js';
+
+export const OPPORTUNITY_TYPES = [
+  'Full Scholarship', 'Partial Scholarship', 'Research Internship', 'Training / Short Course',
+  'Workshop', 'Conference', 'Travel Grant',
+];
+export const CAREER_STAGES = ['Undergraduate', 'Masters', 'PhD', 'Postdoctoral', 'Early-Career Scientist'];
+
+const TYPE_SYNONYMS = {
+  scholarship: 'Full Scholarship', 'fully funded scholarship': 'Full Scholarship',
+  'partial funding': 'Partial Scholarship', internship: 'Research Internship',
+  course: 'Training / Short Course', 'short course': 'Training / Short Course', training: 'Training / Short Course',
+  'training/short course': 'Training / Short Course', 'summer school': 'Training / Short Course',
+  school: 'Training / Short Course', symposium: 'Conference', meeting: 'Conference',
+  'travel award': 'Travel Grant', 'travel fellowship': 'Travel Grant', grant: 'Travel Grant',
+  // Funded fellowships map to Full Scholarship (the proposal's 7 types have no separate "Fellowship").
+  fellowship: 'Full Scholarship', 'postdoctoral fellowship': 'Full Scholarship', 'phd fellowship': 'Full Scholarship',
+};
+
+const RESPONSE_SCHEMA = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: {
+      title: { type: 'string' },
+      provider: { type: 'string' },
+      url: { type: 'string', description: 'Official page on the provider\'s own website' },
+      opportunity_type: { type: 'string', enum: OPPORTUNITY_TYPES },
+      disciplines: { type: 'array', items: { type: 'string' } },
+      career_stages: { type: 'array', items: { type: 'string', enum: CAREER_STAGES } },
+      deadline: { type: 'string', description: 'YYYY-MM-DD, or empty if not stated' },
+      funding_note: { type: 'string' },
+      location: { type: 'string' },
+      eligibility: { type: 'string' },
+      description: { type: 'string' },
+    },
+    required: ['title', 'url', 'opportunity_type', 'deadline'],
+  },
+};
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function generate(body, { fetchImpl = fetch, cfg = config } = {}) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${cfg.geminiModel}:generateContent`;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'x-goog-api-key': cfg.geminiApiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (res.status === 429 || res.status >= 500) { await sleep(20000 * (attempt + 1)); continue; }
+    const json = await res.json();
+    if (!res.ok) throw new Error(`Gemini ${res.status}: ${JSON.stringify(json).slice(0, 400)}`);
+    return (json.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+  }
+  throw new Error('Gemini: too many retries');
+}
+
+export function buildQueries(sources, { now = new Date(), max = 20 } = {}) {
+  const queries = sources.sources.map((s) => ({
+    label: s.name,
+    prompt: `Search the official website ${s.domain} (${s.name}) for life-science opportunities that are OPEN NOW: fellowships, scholarships, research internships, training courses, workshops, conferences and travel grants.`,
+  }));
+  // Rotate disciplines weekly so all are covered over a few weeks.
+  const week = Math.floor(now.getTime() / (7 * 86_400_000));
+  const slots = Math.max(0, max - queries.length);
+  const d = sources.disciplines;
+  for (let i = 0; i < Math.min(slots, d.length); i++) {
+    const disc = d[(week * slots + i) % d.length];
+    queries.push({
+      label: disc,
+      prompt: `Search for international ${disc} opportunities open to applicants from Africa: fully or partially funded scholarships, fellowships, research internships, training courses, workshops, conferences and travel grants, published by universities, institutes, academies, societies or funders.`,
+    });
+  }
+  return queries.slice(0, max);
+}
+
+export async function discover(query, { today, disciplines, fetchImpl, cfg } = {}) {
+  const findings = await generate({
+    contents: [{ role: 'user', parts: [{ text: `${query.prompt}
+
+Today is ${today}. Only include opportunities whose application deadline is after ${today}.
+For each opportunity give: title, organisation, the OFFICIAL URL of the call on the organisation's own website (never a blog, news or aggregator site), application deadline (exact date), type, eligible career stages, eligibility (especially whether applicants from African countries can apply), funding provided, and location.
+If you cannot confirm a detail from an official source, say "unknown". Do not invent URLs.` }] }],
+    tools: [{ google_search: {} }],
+  }, { fetchImpl, cfg });
+
+  if (!findings.trim()) return [];
+
+  const json = await generate({
+    contents: [{ role: 'user', parts: [{ text: `Convert these research notes into JSON. Use only facts present in the notes. Use "" for anything unknown.
+Allowed disciplines (pick all that apply, or "All Life Sciences" if open to any life-science field): ${[...disciplines, 'All Life Sciences'].join('; ')}.
+
+NOTES:
+${findings}` }] }],
+    generationConfig: { responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA, temperature: 0 },
+  }, { fetchImpl, cfg });
+
+  try { return JSON.parse(json); } catch { return []; }
+}
+
+export function normalizeCandidate(c, { today, sources }) {
+  const reasons = [];
+  let url = String(c.url || '').trim();
+  try {
+    const u = new URL(url);
+    if (!['https:', 'http:'].includes(u.protocol)) reasons.push('bad scheme');
+    for (const p of [...u.searchParams.keys()]) if (/^utm_|^fbclid$|^gclid$/i.test(p)) u.searchParams.delete(p);
+    url = u.toString();
+  } catch { reasons.push('invalid url'); }
+
+  const host = hostOf(url);
+  if (host && isTrustedHost(host, sources.blocked_domains)) reasons.push(`aggregator domain ${host}`);
+  if (host && /vertexaisearch|google\.com\/url/.test(url)) reasons.push('search redirect url');
+
+  let type = OPPORTUNITY_TYPES.find((t) => t.toLowerCase() === String(c.opportunity_type || '').toLowerCase())
+    || TYPE_SYNONYMS[String(c.opportunity_type || '').toLowerCase()];
+  if (!type) reasons.push(`unknown type "${c.opportunity_type}"`);
+
+  let deadline = String(c.deadline || '').trim();
+  if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) deadline = '';
+  if (deadline && Number.isNaN(Date.parse(deadline))) deadline = '';
+  if (deadline && deadline < today) reasons.push('deadline passed');
+
+  const known = new Map([...sources.disciplines, 'All Life Sciences'].map((d) => [d.toLowerCase(), d]));
+  let disciplines = (c.disciplines || []).map((d) => known.get(String(d).toLowerCase())).filter(Boolean);
+  if (!disciplines.length) disciplines = ['All Life Sciences'];
+  const career_stages = (c.career_stages || []).filter((s) => CAREER_STAGES.includes(s));
+
+  const title = String(c.title || '').trim();
+  if (title.length < 3) reasons.push('missing title');
+
+  const clean = (s, n = 1000) => { const v = String(s || '').trim(); return v && v.toLowerCase() !== 'unknown' ? v.slice(0, n) : null; };
+
+  return {
+    ok: reasons.length === 0,
+    reasons,
+    draft: {
+      title: title.slice(0, 300), provider: clean(c.provider, 200), url,
+      opportunity_type: type, disciplines, career_stages,
+      deadline: deadline || null, funding_note: clean(c.funding_note, 300),
+      location: clean(c.location, 200), eligibility: clean(c.eligibility, 600),
+      description: clean(c.description, 1500),
+    },
+  };
+}

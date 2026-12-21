@@ -1,0 +1,11 @@
+{
+  "_comment": "Afribiolink Scientific channels. Shown on the website footer and in every email. Keep in sync with web/index.html and supabase/functions/_shared/social.ts (npm test checks this).",
+  "links": [
+    { "id": "whatsapp", "name": "WhatsApp channel", "url": "https://whatsapp.com/channel/0029Vb7aba7Gk1Fpp7wAyj31" },
+    { "id": "linkedin", "name": "LinkedIn", "url": "https://www.linkedin.com/company/afribiolink-scientific-limited/" },
+    { "id": "x", "name": "X", "url": "https://x.com/AfribiolinkS" },
+    { "id": "facebook", "name": "Facebook", "url": "https://www.facebook.com/profile.php?id=61585210779227" },
+    { "id": "instagram", "name": "Instagram", "url": "https://www.instagram.com/afribiolink_scientific" },
+    { "id": "youtube", "name": "YouTube", "url": "https://www.youtube.com/@afribiolinkscientific" }
+  ]
+}

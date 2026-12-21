@@ -1,0 +1,109 @@
+{
+  "_comment": "Edit freely. 'sources' are searched every week. 'disciplines' rotate weekly. Only domains in trusted_domains get the 'trusted' badge in the Team Portal — anything else needs extra scrutiny.",
+  "sources": [
+    {
+      "name": "EMBO",
+      "domain": "embo.org"
+    },
+    {
+      "name": "Cold Spring Harbor Laboratory meetings & courses",
+      "domain": "cshl.edu"
+    },
+    {
+      "name": "TWAS – The World Academy of Sciences",
+      "domain": "twas.org"
+    },
+    {
+      "name": "Wellcome Connecting Science courses & conferences",
+      "domain": "wellcomeconnectingscience.org"
+    },
+    {
+      "name": "The Company of Biologists travel grants",
+      "domain": "biologists.com"
+    },
+    {
+      "name": "Royal Society of Biology",
+      "domain": "rsb.org.uk"
+    },
+    {
+      "name": "African Academy of Sciences",
+      "domain": "aasciences.africa"
+    },
+    {
+      "name": "EMBL courses and conferences",
+      "domain": "embl.org"
+    },
+    {
+      "name": "ICGEB fellowships",
+      "domain": "icgeb.org"
+    },
+    {
+      "name": "IBRO grants and schools",
+      "domain": "ibro.org"
+    },
+    {
+      "name": "DAAD scholarships (life sciences)",
+      "domain": "daad.de"
+    },
+    {
+      "name": "FEBS fellowships and courses",
+      "domain": "febs.org"
+    }
+  ],
+  "disciplines": [
+    "Microbiology",
+    "Molecular Biology & Genetics",
+    "Bioinformatics & Computational Biology",
+    "Biochemistry",
+    "Biotechnology",
+    "Public Health & Epidemiology",
+    "Immunology & Infectious Diseases",
+    "Agricultural & Plant Sciences",
+    "Environmental & Marine Biology"
+  ],
+  "trusted_domains": [
+    "embo.org",
+    "cshl.edu",
+    "twas.org",
+    "wellcomeconnectingscience.org",
+    "biologists.com",
+    "rsb.org.uk",
+    "aasciences.africa",
+    "embl.org",
+    "icgeb.org",
+    "ibro.org",
+    "daad.de",
+    "febs.org",
+    "wellcome.org",
+    "h3abionet.org",
+    "nih.gov",
+    "who.int",
+    "unesco.org",
+    "royalsociety.org",
+    "humboldt-foundation.de",
+    "chevening.org",
+    "cscuk.fcdo.gov.uk",
+    "asm.org",
+    "gatesfoundation.org",
+    "africa-cdc.org",
+    "ilri.org",
+    "cgiar.org",
+    "ictp.it",
+    "sanbi.ac.za",
+    "nrf.ac.za",
+    "mastercardfdn.org",
+    "schmidtsciencefellows.org"
+  ],
+  "blocked_domains": [
+    "opportunitydesk.org",
+    "opportunitiesforafricans.com",
+    "scholarshipregion.com",
+    "scholars4dev.com",
+    "afterschoolafrica.com",
+    "scholarshipdb.net",
+    "youthop.com",
+    "opportunitiescorners.com",
+    "scholarshipsads.com",
+    "worldscholarshipforum.com"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "biomatch-web-build",
+  "private": true,
+  "description": "Builds web/assets (CSS, icon sprite, fonts). Output is committed, so hosting needs no build step.",
+  "scripts": {
+    "build": "node build-assets.mjs && tailwindcss -c tailwind.config.cjs -i input.css -o ../web/assets/biomatch.css --minify",
+    "build:standalone": "node build-standalone.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/public-sans": "^5.0.0",
+    "@fontsource/source-serif-4": "^5.0.0",
+    "lucide-static": "^1.0.0",
+    "simple-icons": "^15.0.0",
+    "tailwindcss": "^3.4.0"
+  },
+  "license": "UNLICENSED",
+  "author": "Afribiolink Scientific Limited"
+}

@@ -1,0 +1,39 @@
+name: Weekly discovery
+
+# Mondays 04:17 UTC (05:17 WAT): new drafts land in the Team Portal and the team is emailed,
+# giving reviewers until Tuesday 08:00 WAT (and Friday) to verify and publish.
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (search only; write nothing, send nothing)'
+        type: boolean
+        default: false
+
+concurrency: { group: discover, cancel-in-progress: false }
+permissions: { contents: read }
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults: { run: { working-directory: automation } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node discover.js
+        env:
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          DISCOVERY_MAX_QUERIES: ${{ vars.DISCOVERY_MAX_QUERIES }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          SENDER_EMAIL: ${{ vars.SENDER_EMAIL }}
+          TEAM_ALERT_EMAILS: ${{ vars.TEAM_ALERT_EMAILS }}
+          TEAM_PORTAL_URL: ${{ vars.TEAM_PORTAL_URL }}
+          DAILY_EMAIL_BUDGET: ${{ vars.DAILY_EMAIL_BUDGET }}

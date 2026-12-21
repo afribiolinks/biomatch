@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co wss://*.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>BioMatch · Team Portal</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<style>
+  :root { --green:#0A2563; --green-d:#0F5C6E; --accent:#4CB81B; --ink:#1d2a24; --muted:#5b6b63; --line:#e3e8e5; --bg:#f4f6f5; --red:#b3261e; --amber:#a15c00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#fff; border-bottom:3px solid var(--accent); padding:12px 20px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; color:var(--green); }
+  header .sub { color:var(--muted); font-size:12px; }
+  header .who { margin-left:auto; font-size:13px; color:var(--muted); display:flex; gap:10px; align-items:center; }
+  main { max-width:1100px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:12px; }
+  .hidden { display:none !important; }
+  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:6px; padding:7px 12px; cursor:pointer; }
+  button.primary { background:var(--green); border-color:var(--green); color:#fff; }
+  button.primary:hover { background:var(--green-d); }
+  button.danger { color:var(--red); border-color:#f0c9c6; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  input, select, textarea { font:inherit; padding:7px 9px; border:1px solid #c9d2cd; border-radius:6px; width:100%; background:#fff; }
+  label { font-size:13px; color:var(--muted); display:block; margin:8px 0 3px; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .tabs button[aria-selected="true"] { background:var(--green); color:#fff; border-color:var(--green); }
+  .count { display:inline-block; min-width:20px; padding:0 6px; border-radius:10px; background:#e8efeb; color:var(--ink); font-size:12px; margin-left:4px; }
+  .tabs button[aria-selected="true"] .count { background:rgba(255,255,255,.25); color:#fff; }
+  .meta { color:var(--muted); font-size:13px; }
+  .title { font-size:16px; font-weight:600; margin:2px 0 4px; }
+  .chips span { display:inline-block; font-size:12px; background:#eef3f0; border-radius:10px; padding:1px 8px; margin:2px 4px 2px 0; }
+  .diag { font-size:13px; background:#fafbfa; border:1px solid var(--line); border-radius:6px; padding:8px 10px; margin:10px 0; }
+  .ok { color:#2e7d12; } .bad { color:var(--red); } .warn { color:var(--amber); }
+  .steps { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center; }
+  .step-done { color:#2e7d12; font-size:13px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:0 14px; }
+  .checks label { color:var(--ink); font-size:14px; display:flex; gap:8px; align-items:flex-start; margin:6px 0; }
+  .checks input { width:auto; margin-top:3px; }
+  .multi { display:flex; flex-wrap:wrap; gap:4px 12px; }
+  .multi label { display:flex; gap:5px; align-items:center; color:var(--ink); margin:2px 0; }
+  .multi input { width:auto; }
+  .toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:6px; font-size:14px; max-width:90vw; z-index:10; }
+  .toast.err { background:var(--red); }
+  .stats { display:flex; gap:20px; flex-wrap:wrap; font-size:13px; color:var(--muted); }
+  .url { word-break:break-all; font-size:13px; }
+  .claimed { background:#fff6e5; border:1px solid #f3d9a4; color:var(--amber); padding:4px 8px; border-radius:6px; font-size:13px; display:inline-block; margin-top:6px; }
+  #login { max-width:380px; margin:60px auto; }
+</style>
+</head>
+<body>
+<header>
+  <img src="../assets/afribiolink-emblem.webp" alt="Afribiolink Scientific" width="48" height="36">
+  <div><h1>BioMatch Team Portal</h1><div class="sub">Afribiolink Scientific · editorial verification</div></div>
+  <div class="who hidden" id="who"><span id="whoName"></span><button id="signOut">Sign out</button></div>
+</header>
+
+<main>
+  <section id="login" class="card">
+    <h2 style="margin-top:0">Team sign-in</h2>
+    <p class="meta">For Afribiolink Scientific reviewers only. Accounts are created by an admin.</p>
+    <form id="loginForm">
+      <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+      <p><button class="primary" type="submit">Sign in</button></p>
+    </form>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="card stats" id="stats"></div>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="list"></div>
+  </section>
+</main>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+<script type="module" src="portal.js"></script>
+</body>
+</html>

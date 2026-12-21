@@ -1,0 +1,19 @@
+{
+  "name": "biomatch-automation",
+  "version": "0.23.0",
+  "private": true,
+  "description": "BioMatch weekly discovery, link checks and Tue/Fri digests (runs in GitHub Actions)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "discover": "node discover.js",
+    "digest": "node digest.js",
+    "digest:catch-up": "node digest.js --catch-up",
+    "linkcheck": "node linkcheck.js",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "UNLICENSED",
+  "author": "Afribiolink Scientific Limited"
+}

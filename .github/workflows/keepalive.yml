@@ -1,0 +1,20 @@
+name: Keep schedules alive
+
+# GitHub switches off scheduled workflows in public repos after 60 days with no commits.
+# This re-enables them monthly so the weekly search and digests never silently stop.
+on:
+  schedule:
+    - cron: '41 2 1 * *'
+  workflow_dispatch:
+
+permissions: { actions: write }
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for wf in discover.yml digest.yml linkcheck.yml keepalive.yml; do
+            gh workflow enable "$wf" --repo "$GITHUB_REPOSITORY" || true
+          done
+        env: { GH_TOKEN: '${{ github.token }}' }

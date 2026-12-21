@@ -1,0 +1,44 @@
+name: Tests
+
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions: { contents: read }
+
+jobs:
+  automation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+        working-directory: automation
+
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verification-gate tests
+        run: |
+          out=$(tests/sql/run.sh)
+          echo "$out"
+          echo "$out" | grep -q "ALL GATE TESTS PASSED"
+        env: { PGHOST: localhost, PGUSER: postgres, PGPASSWORD: postgres }
+
+  edge-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - run: deno check --no-lock subscribe/index.ts confirm/index.ts unsubscribe/index.ts manage/index.ts
+        working-directory: supabase/functions

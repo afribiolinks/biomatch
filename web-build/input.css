@@ -1,0 +1,31 @@
+@font-face { font-family: 'Source Serif 4'; font-weight: 400; font-display: swap; src: url('fonts/serif-400.woff2') format('woff2'); }
+@font-face { font-family: 'Source Serif 4'; font-weight: 600; font-display: swap; src: url('fonts/serif-600.woff2') format('woff2'); }
+@font-face { font-family: 'Public Sans'; font-weight: 400; font-display: swap; src: url('fonts/sans-400.woff2') format('woff2'); }
+@font-face { font-family: 'Public Sans'; font-weight: 600; font-display: swap; src: url('fonts/sans-600.woff2') format('woff2'); }
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-white text-ink font-sans text-[15px] leading-relaxed; font-feature-settings: "kern"; }
+  h1, h2, h3 { @apply font-serif text-navy; font-weight: 600; }
+  a { @apply text-teal underline-offset-2; }
+  a:hover { @apply underline; }
+  :focus-visible { outline: 2px solid #0F5C6E; outline-offset: 2px; }
+  ::selection { background: #D6E9EE; }
+}
+@layer components {
+  .i { display: inline-block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .i.filled { fill: currentColor; }
+  .b { display: inline-block; flex-shrink: 0; fill: currentColor; }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded px-4 py-2.5 text-sm font-semibold no-underline transition-colors; }
+  .btn:hover { text-decoration: none; }
+  .btn-primary { @apply btn bg-navy text-white hover:bg-[#122f78]; }
+  .btn-secondary { @apply btn border border-line bg-white text-navy hover:border-navy; }
+  .field { @apply w-full rounded border border-[#C3CBD6] bg-white px-3 py-2 text-[15px] text-ink placeholder:text-[#8A94A3] focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/20; }
+  .label { @apply mb-1 block text-sm font-semibold text-ink; }
+  .num { font-variant-numeric: lining-nums tabular-nums; }
+}

@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="description" content="Life science scholarships, internships, courses, workshops, conferences and travel grants, checked by the Afribiolink Scientific team. Email alerts on Tuesdays and Fridays." />
+  <title>BioMatch · Afribiolink Scientific</title>
+  <link rel="icon" href="assets/favicon.png" type="image/png" />
+  <link rel="preload" href="assets/fonts/sans-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/serif-600.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="assets/biomatch.css" />
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a href="#opportunities" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:px-3 focus:py-2">Skip to opportunities</a>
+
+  <div id="demoBanner" class="hidden border-b border-line bg-surface text-sm text-muted">
+    <div class="mx-auto max-w-page px-5 py-2">Preview with sample listings. Add the Supabase URL and key in <code>web/config.js</code> to show live data.</div>
+  </div>
+  <div id="returnBanner" class="hidden" role="status" aria-live="polite"></div>
+
+  <!-- Header -->
+  <header class="border-b border-line bg-white">
+    <div class="mx-auto flex max-w-page items-center justify-between gap-6 px-5 py-4">
+      <a href="#top" class="flex items-center gap-3 no-underline hover:no-underline">
+        <img src="assets/afribiolink-emblem.webp" alt="" width="192" height="144" class="h-10 w-auto" />
+        <span class="leading-tight">
+          <span class="block font-serif text-[22px] font-semibold text-navy">BioMatch</span>
+          <span class="block text-[13px] text-muted">Afribiolink Academy</span>
+        </span>
+      </a>
+      <nav class="hidden items-center gap-7 text-[15px] md:flex" aria-label="Main">
+        <a href="#opportunities" class="text-ink no-underline hover:text-navy">Opportunities</a>
+        <a href="#how" class="text-ink no-underline hover:text-navy">How listings are checked</a>
+        <a href="#manage" class="text-ink no-underline hover:text-navy">Manage alerts</a>
+      </nav>
+      <a href="#alerts" class="btn-primary">Get alerts</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Intro + closing soon -->
+    <section class="border-b border-line">
+      <div class="mx-auto grid max-w-page gap-12 px-5 py-14 lg:grid-cols-12 lg:py-20">
+        <div class="lg:col-span-6">
+          <h1 class="text-[2.25rem] leading-[1.15] sm:text-[2.75rem]">Verified life science opportunities</h1>
+          <p class="mt-5 max-w-[34rem] text-[17px] text-ink">
+            Scholarships, research internships, short courses, workshops, conferences and travel grants for students and early-career researchers. A member of the Afribiolink Scientific team checks every link and deadline before it is listed.
+          </p>
+          <p class="mt-3 max-w-[34rem] text-[17px] text-ink">Email alerts are sent on Tuesdays and Fridays at 08:00 WAT.</p>
+          <div class="mt-8 flex flex-wrap gap-3">
+            <a href="#alerts" class="btn-primary">Get email alerts</a>
+            <a href="#opportunities" class="btn-secondary"><span>Browse <span id="openCount" class="num"></span> open opportunities</span></a>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 lg:pl-8">
+          <h2 class="text-lg">Closing soon</h2>
+          <ol id="heroAuditFeedList" class="mt-3 border-t border-navy" aria-label="Opportunities closing soon">
+            <li class="py-4 text-sm text-muted">Loading…</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- How listings are checked -->
+    <section id="how" class="border-b border-line bg-surface scroll-mt-4">
+      <div class="mx-auto max-w-page px-5 py-12">
+        <h2 class="text-2xl">How listings are checked</h2>
+        <ol class="mt-6 grid gap-8 md:grid-cols-3">
+          <li class="flex gap-4">
+            <span class="num font-serif text-3xl font-semibold leading-none text-navy" aria-hidden="true">1</span>
+            <div><h3 class="font-sans text-base font-semibold text-ink">Found</h3>
+              <p class="mt-1 text-muted">Each week we search institutions such as EMBO, TWAS, Wellcome Connecting Science, CSHL and the African Academy of Sciences for open calls.</p></div>
+          </li>
+          <li class="flex gap-4">
+            <span class="num font-serif text-3xl font-semibold leading-none text-navy" aria-hidden="true">2</span>
+            <div><h3 class="font-sans text-base font-semibold text-ink">Checked by a reviewer</h3>
+              <p class="mt-1 text-muted">A team member opens the official page and confirms the domain, deadline and eligibility. Broken links are removed daily.</p></div>
+          </li>
+          <li class="flex gap-4">
+            <span class="num font-serif text-3xl font-semibold leading-none text-navy" aria-hidden="true">3</span>
+            <div><h3 class="font-sans text-base font-semibold text-ink">Sent to you</h3>
+              <p class="mt-1 text-muted">On Tuesdays and Fridays you receive new listings that match your discipline, career stage and preferred types. If nothing matches, no email is sent.</p></div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Opportunities + alerts -->
+    <div class="mx-auto grid max-w-page gap-12 px-5 py-12 lg:grid-cols-12">
+      <section id="opportunities" class="lg:col-span-8 scroll-mt-4" aria-labelledby="oppHeading">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="oppHeading" class="text-2xl">Open opportunities</h2>
+          <p id="feedResultsCounter" class="num text-sm text-muted" aria-live="polite"></p>
+        </div>
+
+        <div class="mt-5 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label for="feedDisciplineFilter" class="sr-only">Discipline</label>
+            <select id="feedDisciplineFilter" class="field"></select>
+          </div>
+          <div class="relative">
+            <label for="feedKeywordInput" class="sr-only">Search</label>
+            <svg class="i pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true"><use href="assets/icons.svg#search"/></svg>
+            <input type="search" id="feedKeywordInput" placeholder="Search by title, institution or country" class="field pl-9" />
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-b border-line text-sm" role="group" aria-label="Show">
+          <button type="button" data-action="status" data-status="all" class="status-pill -mb-px border-b-2 pb-2">All</button>
+          <button type="button" data-action="status" data-status="closing" class="status-pill -mb-px border-b-2 pb-2">Closing within 7 days</button>
+          <button type="button" data-action="status" data-status="saved" class="status-pill -mb-px border-b-2 pb-2">Saved (<span id="savedCountPill" class="num">0</span>)</button>
+        </div>
+        <div id="activeFilterChipsBar" class="hidden flex-wrap items-center gap-2 pt-3 text-sm"></div>
+
+        <ol id="verifiedOpportunityList" aria-live="polite"></ol>
+      </section>
+
+      <!-- Alerts form -->
+      <aside class="lg:col-span-4">
+        <div class="space-y-6 lg:sticky lg:top-6">
+          <section id="alerts" class="scroll-mt-4 border-t-[3px] border-navy pt-5" aria-labelledby="alertsHeading">
+            <h2 id="alertsHeading" class="text-2xl">Email alerts</h2>
+            <div id="alertsIntro">
+            <p class="mt-2 text-sm text-muted">No account or password. You can unsubscribe from any email.</p>
+            <p class="mt-2 text-sm text-muted">Updates are also posted on the <a href="https://whatsapp.com/channel/0029Vb7aba7Gk1Fpp7wAyj31" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1"><svg class="b h-3.5 w-3.5 text-[#25D366]" aria-hidden="true"><use href="assets/icons.svg#brand-whatsapp"/></svg>Afribiolink Scientific WhatsApp channel</a>.</p>
+            </div>
+
+            <div id="alertsClosed" class="hidden mt-5 border-l-[3px] border-navy bg-surface px-4 py-3">
+              <p class="font-semibold">Email alerts open soon</p>
+              <p class="mt-1 text-sm text-muted">Until then, new listings are also posted on the <a href="https://whatsapp.com/channel/0029Vb7aba7Gk1Fpp7wAyj31" target="_blank" rel="noopener noreferrer">Afribiolink Scientific WhatsApp channel</a>.</p>
+            </div>
+
+            <form id="studentSubscriptionForm" class="mt-5 space-y-4" novalidate>
+              <div><label for="subFullName" class="label">Full name</label>
+                <input type="text" id="subFullName" required maxlength="120" autocomplete="name" class="field" /></div>
+              <div><label for="subEmail" class="label">Email</label>
+                <input type="email" id="subEmail" required maxlength="254" autocomplete="email" class="field read-only:bg-surface" /></div>
+              <div><label for="subPhone" class="label">Phone or WhatsApp <span class="font-normal text-muted">(optional)</span></label>
+                <input type="tel" id="subPhone" maxlength="30" autocomplete="tel" class="field" /></div>
+              <label id="whatsappOptInRow" class="hidden items-start gap-2 text-sm">
+                <input type="checkbox" id="subWhatsapp" class="mt-1" /><span>Also send alerts to this number by WhatsApp</span></label>
+              <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+                <div><label for="subCountry" class="label">Country</label>
+                  <input type="text" id="subCountry" required maxlength="80" autocomplete="country-name" class="field" /></div>
+                <div><label for="subRegion" class="label">Region</label>
+                  <select id="subRegion" required class="field"></select></div>
+              </div>
+              <div><label for="subDiscipline" class="label">Discipline</label>
+                <select id="subDiscipline" required class="field"></select></div>
+              <fieldset><legend class="label">Career stage</legend>
+                <div id="careerStageCheckboxes" class="grid gap-0.5"></div></fieldset>
+              <fieldset><legend class="label">Opportunity types</legend>
+                <div id="fundingTypeCheckboxes" class="grid gap-0.5"></div></fieldset>
+              <div class="hp" aria-hidden="true"><label for="subWebsite">Website</label><input type="text" id="subWebsite" tabindex="-1" autocomplete="off" /></div>
+              <label id="consentRow" class="flex items-start gap-2 text-sm">
+                <input type="checkbox" id="subConsent" required class="mt-1" />
+                <span>I agree to the <button type="button" data-action="privacy" class="text-teal underline underline-offset-2">privacy notice</button>.</span>
+              </label>
+              <p id="formError" class="hidden border-l-[3px] border-[#B42318] bg-[#FEF3F2] px-3 py-2 text-sm text-[#7A271A]" role="alert"></p>
+              <button type="submit" id="subscribeSubmit" class="btn-primary w-full disabled:opacity-60"><span id="subscribeSubmitLabel">Subscribe</span></button>
+            </form>
+
+            <div id="subscriptionSuccessBox" class="hidden mt-5 border-l-[3px] border-mark bg-surface px-4 py-3" role="status" aria-live="polite">
+              <p id="subscriptionSuccessTitle" class="font-semibold"></p>
+              <p id="subscriptionSuccessSummary" class="mt-1 text-sm text-muted"></p>
+            </div>
+          </section>
+
+          <section id="manage" class="scroll-mt-4 border-t border-line pt-5">
+            <button type="button" data-action="lookup-toggle" aria-expanded="false" aria-controls="subscriberLookupBox" class="flex w-full items-center justify-between text-left">
+              <span class="font-semibold text-ink">Already subscribed?</span>
+              <svg id="lookupChevron" class="i h-4 w-4 text-muted transition-transform" aria-hidden="true"><use href="assets/icons.svg#chevron-down"/></svg>
+            </button>
+            <div id="subscriberLookupBox" class="hidden mt-3 space-y-3 text-sm">
+              <div id="lookupStepEmail" class="space-y-2">
+                <p class="text-muted">We'll email you a 6-digit code to change or delete your details.</p>
+                <label for="lookupEmailInput" class="sr-only">Email</label>
+                <div class="flex gap-2">
+                  <input type="email" id="lookupEmailInput" autocomplete="email" placeholder="Your email" class="field min-w-0 flex-1" />
+                  <button type="button" data-action="send-code" class="btn-secondary">Send code</button>
+                </div>
+              </div>
+              <div id="lookupStepCode" class="hidden space-y-2">
+                <p class="text-muted">Enter the code sent to your email. It expires in 10 minutes.</p>
+                <label for="lookupCodeInput" class="sr-only">Code</label>
+                <div class="flex gap-2">
+                  <input type="text" id="lookupCodeInput" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="field num min-w-0 flex-1 tracking-[0.25em]" />
+                  <button type="button" data-action="verify-code" class="btn-secondary">Continue</button>
+                </div>
+                <button type="button" data-action="lookup-restart" class="text-teal underline underline-offset-2">Use a different email</button>
+              </div>
+              <div id="lookupStepLoaded" class="hidden space-y-3">
+                <p>Your details are in the form above. Edit them and choose <strong>Save changes</strong>.</p>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" data-action="cancel-edit" class="btn-secondary">Done</button>
+                  <button type="button" data-action="delete-data" class="btn border border-[#E4B4AE] bg-white text-[#B42318] hover:border-[#B42318]">Unsubscribe and delete my data</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="border-t border-line bg-white">
+    <div class="mx-auto grid max-w-page gap-8 px-5 py-10 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <div class="space-y-3">
+        <img src="assets/afribiolink-logo.webp" alt="Afribiolink Scientific" width="293" height="240" class="h-20 w-auto" />
+        <p class="text-muted">BioMatch is an Afribiolink Academy service run by Afribiolink Scientific Limited.</p>
+      </div>
+      <div>
+        <h2 class="font-sans text-sm font-semibold text-ink">Follow Afribiolink Scientific</h2>
+        <ul class="mt-3 space-y-2">
+          <li><a href="https://whatsapp.com/channel/0029Vb7aba7Gk1Fpp7wAyj31" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-ink hover:text-navy"><svg class="b h-4 w-4 text-navy" aria-hidden="true"><use href="assets/icons.svg#brand-whatsapp"/></svg>WhatsApp channel</a></li>
+          <li><a href="https://www.linkedin.com/company/afribiolink-scientific-limited/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-ink hover:text-navy"><svg class="b h-4 w-4 text-navy" aria-hidden="true"><use href="assets/icons.svg#brand-linkedin"/></svg>LinkedIn</a></li>
+          <li><a href="https://x.com/AfribiolinkS" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-ink hover:text-navy"><svg class="b h-4 w-4 text-navy" aria-hidden="true"><use href="assets/icons.svg#brand-x"/></svg>X</a></li>
+          <li><a href="https://www.facebook.com/profile.php?id=61585210779227" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-ink hover:text-navy"><svg class="b h-4 w-4 text-navy" aria-hidden="true"><use href="assets/icons.svg#brand-facebook"/></svg>Facebook</a></li>
+          <li><a href="https://www.instagram.com/afribiolink_scientific" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-ink hover:text-navy"><svg class="b h-4 w-4 text-navy" aria-hidden="true"><use href="assets/icons.svg#brand-instagram"/></svg>Instagram</a></li>
+          <li><a href="https://www.youtube.com/@afribiolinkscientific" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-ink hover:text-navy"><svg class="b h-4 w-4 text-navy" aria-hidden="true"><use href="assets/icons.svg#brand-youtube"/></svg>YouTube</a></li>
+        </ul>
+      </div>
+      <ul class="space-y-1.5">
+        <li><a href="https://afribiolinks.com" rel="noopener noreferrer">afribiolinks.com</a></li>
+        <li><a href="mailto:contact@afribiolinks.com">contact@afribiolinks.com</a></li>
+        <li><button type="button" data-action="privacy" class="text-teal hover:underline">Privacy notice</button></li>
+      </ul>
+      <ul class="space-y-1.5 text-muted lg:text-right">
+        <li>&copy; <span data-year>2026</span> Afribiolink Scientific Limited</li>
+        <li><button type="button" data-action="version" class="hover:underline">Version <span data-version></span></button></li>
+        <li><a href="team/" rel="nofollow" class="text-muted">Team sign-in</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <!-- Detail -->
+  <div id="opportunityDetailModal" class="hidden fixed inset-0 z-50 items-end justify-center bg-ink/50 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto bg-white p-6 sm:p-8">
+      <div class="flex items-start justify-between gap-4">
+        <p id="detailModalType" class="text-sm text-muted"></p>
+        <button type="button" data-action="close-modal" aria-label="Close" class="-m-2 p-2 text-muted hover:text-ink"><svg class="i h-5 w-5" aria-hidden="true"><use href="assets/icons.svg#x"/></svg></button>
+      </div>
+      <h3 id="detailModalTitle" class="mt-1 text-2xl leading-snug"></h3>
+      <p id="detailModalHost" class="mt-1 text-muted"></p>
+      <dl class="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-line py-4 text-sm">
+        <div><dt class="text-muted">Deadline</dt><dd id="detailModalDeadline" class="num font-semibold"></dd></div>
+        <div><dt class="text-muted">Location</dt><dd id="detailModalLocation" class="font-semibold"></dd></div>
+        <div><dt class="text-muted">Discipline</dt><dd id="detailModalDiscipline" class="font-semibold"></dd></div>
+        <div><dt class="text-muted">Career stage</dt><dd id="detailModalTags" class="font-semibold"></dd></div>
+      </dl>
+      <p id="detailModalSummary" class="mt-5 max-w-[65ch]"></p>
+      <p id="detailModalEligibility" class="mt-3 max-w-[65ch] text-muted"></p>
+      <p id="detailModalAudit" class="mt-5 flex items-center gap-2 text-sm text-verified"></p>
+      <p class="mt-1 break-all text-sm text-muted" id="detailModalUrlText"></p>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <a id="detailModalApplyLink" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary">Open official page <svg class="i h-4 w-4" aria-hidden="true"><use href="assets/icons.svg#external-link"/></svg></a>
+        <button type="button" id="detailModalSaveBtn" data-action="bookmark-detail" class="btn-secondary"></button>
+        <button type="button" data-action="copy-detail" class="btn-secondary"><svg class="i h-4 w-4" aria-hidden="true"><use href="assets/icons.svg#copy"/></svg>Copy link</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Privacy notice -->
+  <div id="privacyModal" class="hidden fixed inset-0 z-50 items-end justify-center bg-ink/50 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="privacyTitle">
+    <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto bg-white p-6 sm:p-8 text-[15px]">
+      <div class="flex items-start justify-between gap-4">
+        <h3 id="privacyTitle" class="text-2xl">Privacy notice</h3>
+        <button type="button" data-action="close-modal" aria-label="Close" class="-m-2 p-2 text-muted hover:text-ink"><svg class="i h-5 w-5" aria-hidden="true"><use href="assets/icons.svg#x"/></svg></button>
+      </div>
+      <p class="text-sm text-muted">Version <span data-consent-version></span></p>
+      <div class="mt-5 max-w-[65ch] space-y-3">
+        <p><strong>Who we are.</strong> BioMatch is an Afribiolink Academy service. The data controller is Afribiolink Scientific Limited (afribiolinks.com, contact@afribiolinks.com).</p>
+        <p><strong>What we collect.</strong> Name, email, country, region, discipline, career stages and opportunity types. Phone is optional and is used for WhatsApp only if you tick that box.</p>
+        <p><strong>Why.</strong> To send you matching listings on Tuesdays and Fridays and to let you change your details. Legal basis: your consent (Nigeria Data Protection Act 2023, GDPR).</p>
+        <p><strong>Sharing.</strong> We do not sell or share your details. They are stored with our database and email providers (Supabase, Brevo), which may process data outside your country.</p>
+        <p><strong>Retention.</strong> Until you unsubscribe. Unsubscribing deletes your record. Unconfirmed sign-ups are removed when the confirmation link expires.</p>
+        <p><strong>Your rights.</strong> Use "Already subscribed?" on this page, the unsubscribe link in any email, or write to contact@afribiolinks.com to see, correct or delete your data. You can also complain to your data-protection authority, for example the Nigeria Data Protection Commission.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Version -->
+  <div id="versionModal" class="hidden fixed inset-0 z-50 items-end justify-center bg-ink/50 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="versionTitle">
+    <div class="max-h-[92vh] w-full max-w-xl overflow-y-auto bg-white p-6 sm:p-8 text-sm">
+      <div class="flex items-start justify-between gap-4">
+        <h3 id="versionTitle" class="text-2xl">Version history</h3>
+        <button type="button" data-action="close-modal" aria-label="Close" class="-m-2 p-2 text-muted hover:text-ink"><svg class="i h-5 w-5" aria-hidden="true"><use href="assets/icons.svg#x"/></svg></button>
+      </div>
+      <dl class="mt-5 divide-y divide-line border-y border-line">
+        <div class="grid grid-cols-[6rem_1fr] gap-4 py-3"><dt class="num font-semibold"><span data-version></span></dt><dd>Live database, weekly search, reviewer verification, Tuesday and Friday email alerts, email-code profile changes, unsubscribe with data deletion.</dd></div>
+        <div class="grid grid-cols-[6rem_1fr] gap-4 py-3"><dt class="num font-semibold">v0.14–0.21</dt><dd class="text-muted">Prototype interface and consent flow.</dd></div>
+        <div class="grid grid-cols-[6rem_1fr] gap-4 py-3"><dt class="num font-semibold">v0.01–0.13</dt><dd class="text-muted">Early prototypes.</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex justify-center sm:inset-x-auto sm:right-6" role="status" aria-live="polite"></div>
+</body>
+</html>

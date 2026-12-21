@@ -1,0 +1,61 @@
+# Editorial operations: the weekly rhythm
+
+| When (WAT) | What happens | Team action |
+|---|---|---|
+| **Monday ~05:17** | Weekly search runs. New drafts land in the Team Portal with automatic link diagnostics. | You get an email: *"N new drafts ready for review"*. |
+| **Mon → Tue 08:00** | — | Review drafts. Everything **published before Tuesday 08:00** goes into Tuesday's digest. |
+| **Tuesday 08:00** | Digest sent to every subscriber who has new matches. | You get a reminder if drafts are still waiting. |
+| **Tue → Fri 08:00** | — | Finish the rest. Published by Friday 08:00 → Friday's digest. |
+| **Friday 08:00** | Second digest. | Reminder if anything is waiting. |
+| **Daily ~04:23** | Every live link is re-checked. Broken ones are **pulled from students automatically**. | If something was pulled, you get an email. Fix the URL and re-verify, or reject it. |
+
+You can also add opportunities yourself at any time (Team Portal → *+ Add manually*). They go through the same three steps.
+
+## The three steps (the database enforces them; no one can skip any)
+
+1. **Open & Inspect Link.** Opens the official page in a new tab and records that you opened it. The item is then *claimed* by you for 20 minutes, so a colleague can't work on it at the same time.
+2. **Verify Link.** Only possible after **you** opened it. Confirm the checklist:
+   - The page is on the provider's **official domain**, not a mirror, blog or aggregator.
+   - The **deadline** in BioMatch matches the official page, and the call is open.
+   - **Title, type, eligibility and career stages** match the official call.
+   - If the automated check failed (often a site blocking robots), confirm the page loads correctly for you.
+3. **Approve & Publish.** Goes live on the public feed and into the next digest. If the "second reviewer" setting is on, a different team member must do this step.
+
+**Reject** anything that is spam, closed, a duplicate, outside life sciences, or not open to applicants from Africa.
+
+## Reading the automatic diagnostics
+
+| Badge | Meaning | What to do |
+|---|---|---|
+| ✔ HTTP 200 · HTTPS · trusted domain | Healthy | Still check the details by eye. |
+| *domain not on trusted list* | Not one of our known institutions | Make sure it's the genuine organisation. If it is, add the domain to `trusted_domains` in `automation/config/sources.json`. |
+| *redirects to another domain* | The link forwards somewhere else | Common for shortened links; dangerous for spoofed ones. Check the final URL. |
+| *page text says applications are closed* | The page contains "applications are now closed" or similar | Usually reject, or update the deadline if a new cycle is open. |
+| *deadline year not found on page* | The page doesn't mention the deadline's year | The search may have guessed the deadline. Confirm it. |
+| ✖ 403 / 429 | Site blocks automated checks | Normal for some sites. If it loads for you, tick the override. |
+| ✖ 404 / DNS error | Broken | Dead links are dropped at discovery. If you see one, reject it. |
+
+## Editing
+
+Changing the **URL, title, deadline or eligibility** of any item clears its verification. A live item is taken down until someone re-verifies it. This is deliberate: students only ever see details a person has checked.
+
+## Tuning the search
+
+Edit `automation/config/sources.json`:
+- `sources`: institutions searched every week.
+- `disciplines`: rotated through the remaining weekly search slots.
+- `trusted_domains` / `blocked_domains`: badges and automatic exclusion of aggregator sites.
+
+If you change the **disciplines list**, update `web/shared/taxonomy.js` and `supabase/functions/_shared/taxonomy.ts` to match. The tests fail until all three agree. Funded fellowships found by the search are filed as *Full Scholarship*, since the 7 BioMatch types have no separate "Fellowship".
+
+## Running things by hand
+
+GitHub → Actions → pick the workflow → *Run workflow*. Every workflow has a **dry run** option where it makes sense. Each run shows a summary table on its page.
+
+## If something goes wrong
+
+- **No Monday email:** check Actions → Weekly discovery. A red run means a key expired or Gemini's quota ran out.
+- **Digest status "partial":** the daily email allowance ran out. The Wed/Sat catch-up finishes automatically.
+- **A student reports a wrong listing:** Team Portal → Live → *Take down*. It's off the feed instantly.
+- **Data deletion request:** students can do this themselves (unsubscribe link, or profile → delete). To do it for them:
+  `delete from subscribers where email_lower = lower('their@email');`

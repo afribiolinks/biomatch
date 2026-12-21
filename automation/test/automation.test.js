@@ -1,0 +1,234 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import { matches, selectForSubscriber, currentSlot } from '../lib/matching.js';
+import { checkUrl, decideTakeDown, isTrustedHost, pageHints } from '../lib/linkcheck.js';
+import { normalizeCandidate, buildQueries } from '../lib/gemini.js';
+import { digestEmail, unsubscribeToken, esc } from '../lib/emails.js';
+import { createMailer, BudgetExhausted } from '../lib/mailer.js';
+import { runDigest } from '../digest.js';
+import * as webTax from '../../web/shared/taxonomy.js';
+
+const sources = JSON.parse(readFileSync(new URL('../config/sources.json', import.meta.url)));
+const sub = { id: 's1', email: 'a@x.org', full_name: 'Amina Bello', discipline: 'Microbiology', extra_disciplines: [],
+  career_stages: ['PhD'], opportunity_types: ['Workshop', 'Travel Grant'], consent_version: 'CONSENT-ABL-2027-V1', last_digest_sent_at: null };
+const opp = (o) => ({ id: o.id || 'o', title: 'T', url: 'https://embo.org/x', opportunity_type: 'Workshop',
+  disciplines: ['Microbiology'], career_stages: ['PhD'], deadline: '2027-03-01', published_at: '2026-12-10T10:00:00Z', ...o });
+
+test('strict matching: discipline AND stage AND type', () => {
+  assert.equal(matches(sub, opp({})), true);
+  assert.equal(matches(sub, opp({ disciplines: ['Neuroscience'] })), false);
+  assert.equal(matches(sub, opp({ disciplines: ['All Life Sciences'] })), true);
+  assert.equal(matches(sub, opp({ career_stages: ['Postdoctoral'] })), false);
+  assert.equal(matches(sub, opp({ career_stages: [] })), true, 'no stage listed = open to all');
+  assert.equal(matches({ ...sub, career_stages: ['Masters', 'Postdoctoral'] }, opp({ career_stages: ['Postdoctoral'] })), true, 'any selected stage matches');
+  assert.equal(matches(sub, opp({ opportunity_type: 'Conference' })), false);
+  assert.equal(matches({ ...sub, opportunity_types: [] }, opp({ opportunity_type: 'Conference' })), true, 'no type chosen = all types');
+});
+
+test('delta selection: only items published since last digest and before cutoff', () => {
+  const opps = [
+    opp({ id: 'old', published_at: '2026-12-01T00:00:00Z' }),
+    opp({ id: 'new', published_at: '2026-12-10T00:00:00Z', deadline: '2027-01-05' }),
+    opp({ id: 'late', published_at: '2026-12-15T08:00:00Z' }),
+    opp({ id: 'expired', published_at: '2026-12-10T00:00:00Z', deadline: '2026-12-01' }),
+  ];
+  const s = { ...sub, last_digest_sent_at: '2026-12-05T07:00:00Z' };
+  const r = selectForSubscriber(s, opps, { cutoff: '2026-12-15T07:00:00Z', today: '2026-12-15', max: 12 });
+  assert.deepEqual(r.map((o) => o.id), ['new']);
+  const first = selectForSubscriber(sub, opps, { cutoff: '2026-12-15T07:00:00Z', today: '2026-12-15', max: 12 });
+  assert.deepEqual(first.map((o) => o.id).sort(), ['new', 'old'], 'new subscribers get everything currently live');
+});
+
+test('digest slot is Tue/Fri 07:00 UTC and tolerates an early start', () => {
+  assert.equal(currentSlot(new Date('2026-12-15T06:45:00Z')).toISOString(), '2026-12-15T07:00:00.000Z'); // Tue, early
+  assert.equal(currentSlot(new Date('2026-12-16T10:00:00Z')).toISOString(), '2026-12-15T07:00:00.000Z'); // Wed catch-up
+  assert.equal(currentSlot(new Date('2026-12-18T07:05:00Z')).toISOString(), '2026-12-18T07:00:00.000Z'); // Fri
+  assert.equal(currentSlot(new Date('2026-12-14T12:00:00Z')).toISOString(), '2026-12-11T07:00:00.000Z'); // Mon -> last Fri
+});
+
+const fakeFetch = (routes) => async (url) => {
+  const r = routes[url];
+  if (r instanceof Error) throw r;
+  return { status: r.status, headers: new Headers(r.headers || {}), text: async () => r.body || '' };
+};
+
+test('link check follows redirects and flags domain changes and closed calls', async () => {
+  const r = await checkUrl('https://embo.org/a', {
+    trustedDomains: ['embo.org'], title: 'EMBO Postdoctoral Fellowship', deadline: '2027-02-01',
+    fetchImpl: fakeFetch({
+      'https://embo.org/a': { status: 301, headers: { location: 'https://scam-mirror.example/b' } },
+      'https://scam-mirror.example/b': { status: 200, headers: { 'content-type': 'text/html' },
+        body: '<title>EMBO Fellowship</title> Applications are now closed for 2027 postdoctoral fellowship' },
+    }),
+  });
+  assert.equal(r.ok, true);
+  assert.equal(r.domain_changed, true);
+  assert.equal(r.final_trusted_domain, false);
+  assert.equal(r.mentions_closed, true);
+  assert.equal(r.deadline_year_found, true);
+  assert.equal(r.redirects.length, 1);
+});
+
+test('link check classifies failures', async () => {
+  const notFound = await checkUrl('https://x.org/', { fetchImpl: fakeFetch({ 'https://x.org/': { status: 404 } }) });
+  assert.equal(notFound.failure, 'hard');
+  const blocked = await checkUrl('https://x.org/', { fetchImpl: fakeFetch({ 'https://x.org/': { status: 403 } }) });
+  assert.equal(blocked.failure, 'soft');
+  const dns = await checkUrl('https://x.org/', { fetchImpl: fakeFetch({ 'https://x.org/': Object.assign(new Error('fetch failed'), { cause: { code: 'ENOTFOUND' } }) }) });
+  assert.equal(dns.failure, 'hard');
+});
+
+test('take-down policy: hard at once, soft only after two in a row', () => {
+  assert.equal(decideTakeDown(null, { ok: false, failure: 'hard' }), true);
+  const first = { ok: false, failure: 'soft' };
+  assert.equal(decideTakeDown({ ok: true }, first), false);
+  assert.equal(decideTakeDown(first, { ok: false, failure: 'soft' }), true);
+  assert.equal(decideTakeDown(first, { ok: true }), false);
+});
+
+test('trusted domain matching includes subdomains only', () => {
+  assert.equal(isTrustedHost('meetings.cshl.edu', ['cshl.edu']), true);
+  assert.equal(isTrustedHost('cshl.edu.evil.com', ['cshl.edu']), false);
+  assert.equal(isTrustedHost('notcshl.edu', ['cshl.edu']), false);
+});
+
+test('page hints ignore scripts', () => {
+  const h = pageHints('<script>applications are now closed</script><p>Open call</p>', {});
+  assert.equal(h.mentions_closed, false);
+});
+
+test('candidate normalisation rejects aggregators, past deadlines and bad URLs', () => {
+  const base = { title: 'Wellcome course', url: 'https://wellcomeconnectingscience.org/c?utm_source=x', opportunity_type: 'Training / Short Course', deadline: '2027-05-01', disciplines: ['Molecular Biology & Genetics', 'Astrology'] };
+  const ok = normalizeCandidate(base, { today: '2026-12-13', sources });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.draft.url, 'https://wellcomeconnectingscience.org/c');
+  assert.deepEqual(ok.draft.disciplines, ['Molecular Biology & Genetics']);
+  assert.equal(normalizeCandidate({ ...base, url: 'https://www.opportunitydesk.org/x' }, { today: '2026-12-13', sources }).ok, false);
+  assert.equal(normalizeCandidate({ ...base, deadline: '2026-01-01' }, { today: '2026-12-13', sources }).ok, false);
+  assert.equal(normalizeCandidate({ ...base, url: 'javascript:alert(1)' }, { today: '2026-12-13', sources }).ok, false);
+  assert.equal(normalizeCandidate({ ...base, opportunity_type: 'summer school' }, { today: '2026-12-13', sources }).draft.opportunity_type, 'Training / Short Course');
+  assert.equal(normalizeCandidate({ ...base, opportunity_type: 'Postdoctoral Fellowship' }, { today: '2026-12-13', sources }).draft.opportunity_type, 'Full Scholarship');
+});
+
+test('weekly queries: every source plus rotating disciplines', () => {
+  const q1 = buildQueries(sources, { now: new Date('2026-12-14'), max: 20 });
+  const q2 = buildQueries(sources, { now: new Date('2026-12-21'), max: 20 });
+  assert.equal(q1.length, 20);
+  assert.equal(q1.slice(0, sources.sources.length).every((q, i) => q.label === sources.sources[i].name), true);
+  assert.notDeepEqual(q1.slice(12).map((q) => q.label), q2.slice(12).map((q) => q.label));
+});
+
+test('digest email escapes content and blocks unsafe links', () => {
+  const cfg = { siteUrl: 'https://afribiolinks.com/biomatch/', functionsUrl: 'https://p.supabase.co/functions/v1', tokenSecret: 's' };
+  const m = digestEmail({ subscriber: sub, today: '2026-12-15', cfg,
+    items: [opp({ title: '<img src=x onerror=alert(1)>', url: 'javascript:alert(1)' })] });
+  assert.ok(!m.html.includes('<img src=x'));
+  assert.ok(!m.html.includes('javascript:'));
+  assert.ok(m.unsubscribeUrl.includes(unsubscribeToken('s1', 's')));
+  assert.equal(esc(`"'<>&`), '&quot;&#39;&lt;&gt;&amp;');
+});
+
+test('taxonomy is identical across crawler, web and edge functions', () => {
+  assert.deepEqual(webTax.DISCIPLINES, sources.disciplines);
+  const ts = readFileSync(new URL('../../supabase/functions/_shared/taxonomy.ts', import.meta.url), 'utf8');
+  const list = (name) => JSON.parse(ts.match(new RegExp(`${name} = (\\[[\\s\\S]*?\\]);`))[1].replace(/,\s*\]/, ']'));
+  assert.deepEqual(list('DISCIPLINES'), sources.disciplines);
+  assert.deepEqual(list('CAREER_STAGES'), webTax.CAREER_STAGES);
+  assert.deepEqual(list('OPPORTUNITY_TYPES'), webTax.OPPORTUNITY_TYPES);
+  assert.deepEqual(list('REGIONS'), webTax.REGIONS);
+});
+
+// ---- digest run end-to-end with an in-memory database ----
+function memoryDb({ subs, opps, runs = [] }) {
+  const state = { subs: structuredClone(subs), runs: structuredClone(runs), logs: [], emailLog: [] };
+  return {
+    state,
+    async select(table, q) {
+      if (table === 'digest_runs') {
+        if (q.startsWith('status=eq.partial')) return state.runs.filter((r) => r.status === 'partial');
+        const slot = q.match(/slot=eq\.(.*)$/)[1];
+        return state.runs.filter((r) => r.slot === slot);
+      }
+      if (table === 'public_opportunities') return opps;
+      if (table === 'subscribers') {
+        const cutoff = decodeURIComponent(q.match(/lt\.%22(.*?)%22/)[1]);
+        return state.subs.filter((s) => s.status === 'active' && (!s.last_digest_sent_at || s.last_digest_sent_at < cutoff));
+      }
+      return [];
+    },
+    async insert(table, rows) {
+      if (table === 'digest_runs') { const r = { id: `run${state.runs.length}`, started_at: '2026-12-15T07:00:05.000Z', sent: 0, no_matches: 0, status: 'running', ...rows[0] }; state.runs.push(r); return [r]; }
+      if (table === 'digest_log') state.logs.push(...rows);
+      if (table === 'email_log') state.emailLog.push(...rows);
+      return rows;
+    },
+    async update(table, q, patch) {
+      const id = q.replace('id=eq.', '');
+      const coll = table === 'subscribers' ? state.subs : state.runs;
+      Object.assign(coll.find((x) => x.id === id), patch);
+      return [];
+    },
+    async rpc(name) { return name === 'emails_sent_today' ? state.emailLog.length : null; },
+  };
+}
+
+test('digest: sends only to matching subscribers, stops at the email budget, catch-up finishes', async () => {
+  const subs = [1, 2, 3, 4].map((i) => ({ ...sub, id: `s${i}`, email: `s${i}@x.org`, status: 'active', created_at: `2026-12-0${i}` }));
+  subs[3].discipline = 'Neuroscience'; // no match
+  const opps = [opp({ id: 'o1', published_at: '2026-12-14T09:00:00Z' })];
+  const cfg = { dryRun: false, dailyEmailBudget: 2, maxItemsPerDigest: 12, brevoApiKey: 'k', senderEmail: 'c@a.com',
+    siteUrl: 'https://afribiolinks.com/biomatch/', functionsUrl: 'https://p/functions/v1', tokenSecret: 's' };
+  const dbm = memoryDb({ subs, opps });
+  const sends = [];
+  const okFetch = async (_u, init) => { sends.push(JSON.parse(init.body).to[0].email); return { ok: true, status: 201, json: async () => ({ messageId: 'm' }) }; };
+
+  const r1 = await runDigest({ dbImpl: dbm, cfg, mailer: createMailer({ fetchImpl: okFetch, dbImpl: dbm, cfg }),
+    now: new Date('2026-12-15T07:00:00Z'), log: () => {} });
+  assert.equal(r1.status, 'partial');
+  assert.deepEqual(sends, ['s1@x.org', 's2@x.org']);
+
+  dbm.state.emailLog = []; // next day: allowance resets
+  const r2 = await runDigest({ dbImpl: dbm, cfg, mailer: createMailer({ fetchImpl: okFetch, dbImpl: dbm, cfg }),
+    catchUpMode: true, log: () => {} });
+  assert.equal(r2.status, 'complete');
+  assert.deepEqual(sends, ['s1@x.org', 's2@x.org', 's3@x.org'], 'catch-up continues; non-matching s4 gets nothing');
+  assert.equal(dbm.state.subs.every((s) => s.last_digest_sent_at === '2026-12-15T07:00:05.000Z'), true);
+
+  // Running the same slot again sends nothing
+  const r3 = await runDigest({ dbImpl: dbm, cfg, mailer: createMailer({ fetchImpl: okFetch, dbImpl: dbm, cfg }),
+    now: new Date('2026-12-15T08:00:00Z'), log: () => {} });
+  assert.equal(r3.sent, 0);
+  assert.equal(sends.length, 3);
+});
+
+test('mailer refuses to exceed budget', async () => {
+  const cfg = { dryRun: true, dailyEmailBudget: 1 };
+  const m = createMailer({ cfg, dbImpl: {} });
+  const orig = console.log; console.log = () => {};
+  await m.send({ to: 'a@b.c', subject: 's', html: '', text: '', kind: 'team' });
+  console.log = orig;
+  await assert.rejects(() => m.send({ to: 'a@b.c', subject: 's', html: '', text: '', kind: 'team' }), BudgetExhausted);
+});
+
+test('alert emails show the institution and Afribiolink channels', () => {
+  const cfg = { siteUrl: 'https://afribiolinks.com/biomatch/', functionsUrl: 'https://p/functions/v1', tokenSecret: 's' };
+  const m = digestEmail({ subscriber: sub, today: '2026-12-15', cfg,
+    items: [opp({ provider: 'EMBO', location: 'Heidelberg, Germany' })] });
+  assert.ok(m.html.includes('Institution') && m.html.includes('EMBO'));
+  assert.ok(m.text.includes('Institution: EMBO'));
+  assert.ok(m.subject.includes('EMBO'));
+  const social = JSON.parse(readFileSync(new URL('../config/social.json', import.meta.url))).links;
+  for (const l of social) assert.ok(m.html.includes(l.url) && m.text.includes(l.url), `missing ${l.name}`);
+});
+
+test('social links are identical on the website, emails and edge functions', () => {
+  const social = JSON.parse(readFileSync(new URL('../config/social.json', import.meta.url))).links;
+  const page = readFileSync(new URL('../../web/index.html', import.meta.url), 'utf8');
+  const ts = readFileSync(new URL('../../supabase/functions/_shared/social.ts', import.meta.url), 'utf8');
+  for (const l of social) {
+    assert.ok(page.includes(`href="${l.url}"`), `website missing ${l.name}`);
+    assert.ok(ts.includes(l.url), `edge functions missing ${l.name}`);
+  }
+});
