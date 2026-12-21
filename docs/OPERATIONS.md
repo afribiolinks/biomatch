@@ -11,6 +11,15 @@
 
 You can also add opportunities yourself at any time (Team Portal → *+ Add manually*). They go through the same three steps.
 
+## Adding opportunities in bulk (Excel)
+
+1. Download the template from the Team Portal (*+ Add manually* tab, or *Import from Excel* for admins): `BioMatch-Opportunity-Template.xlsx`.
+2. Team members fill in one opportunity per row on the **Opportunities** sheet. Columns with an asterisk (*) and a navy header are compulsory: Title, Institution, Official URL, Opportunity type, Deadline, Discipline 1. The **Instructions** sheet explains every column and shows an example.
+3. An **admin** opens *Import from Excel*, chooses the file and checks the preview. Rows with problems (missing deadline, bad link, past deadline, unknown type, duplicate link) are listed with the reason and left out.
+4. Importing adds the good rows to **Needs review** as drafts, noting who submitted them. They still go through Open & Inspect → Verify → Publish.
+
+Re-importing a corrected file is safe: rows already in BioMatch are skipped as duplicates. Only admins can import (set in `team_members.role`).
+
 ## The three steps (the database enforces them; no one can skip any)
 
 1. **Open & Inspect Link.** Opens the official page in a new tab and records that you opened it. The item is then *claimed* by you for 20 minutes, so a colleague can't work on it at the same time.

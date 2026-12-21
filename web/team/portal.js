@@ -2,6 +2,9 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { DISCIPLINES, ALL_DISCIPLINES, CAREER_STAGES, OPPORTUNITY_TYPES } from '../shared/taxonomy.js';
+import { parseTemplate } from './import.js';
+
+const TEMPLATE_URL = 'BioMatch-Opportunity-Template.xlsx';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (s) => document.querySelector(s);
@@ -15,9 +18,10 @@ const TABS = [
   { id:'verified',  label:'Verified · ready to publish', statuses:['verified'] },
   { id:'live',      label:'Live',                statuses:['published'] },
   { id:'add',       label:'+ Add manually',      statuses:[] },
+  { id:'import',    label:'Import from Excel',   statuses:[], adminOnly:true },
   { id:'archive',   label:'Rejected / expired',  statuses:['rejected','expired'] },
 ];
-let state = { tab:'review', items:[], team:new Map(), me:null, editing:null, checking:null };
+let state = { tab:'review', items:[], team:new Map(), me:null, isAdmin:false, editing:null, checking:null, importPreview:null, importResult:null, importing:false };
 
 function toast(msg, err=false) {
   const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : '');
@@ -43,6 +47,7 @@ sb.auth.onAuthStateChange(async (_evt, session) => {
   const { data: isTeam } = await sb.rpc('is_team_member');
   if (!isTeam) { toast('This account is not on the BioMatch team.', true); await sb.auth.signOut(); return; }
   state.me = session.user;
+  state.isAdmin = (await sb.rpc('is_team_admin')).data === true;
   $('#whoName').textContent = session.user.email;
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden'); $('#who').classList.remove('hidden');
   resetIdle(); await loadAll();
@@ -93,11 +98,15 @@ function renderStats(crawl, digest) {
 }
 
 function render() {
-  $('#tabs').innerHTML = TABS.map((t) => {
+  $('#tabs').innerHTML = TABS.filter((t) => !t.adminOnly || state.isAdmin).map((t) => {
     const n = t.statuses.length ? state.items.filter((o) => t.statuses.includes(o.status)).length : '';
     return `<button role="tab" data-tab="${t.id}" aria-selected="${state.tab === t.id}">${esc(t.label)}${n !== '' ? `<span class="count">${n}</span>` : ''}</button>`;
   }).join('');
-  if (state.tab === 'add') { $('#list').innerHTML = editForm({ status:'draft' }, true); return; }
+  if (state.tab === 'add') {
+    $('#list').innerHTML = `<div class="card meta">Adding several at once? <a href="${TEMPLATE_URL}" download>Download the Excel template</a>, fill in one opportunity per row and send it to an admin to import.</div>` + editForm({ status:'draft' }, true);
+    return;
+  }
+  if (state.tab === 'import') { $('#list').innerHTML = importView(); return; }
   const tab = TABS.find((t) => t.id === state.tab);
   const rows = state.items.filter((o) => tab.statuses.includes(o.status));
   $('#list').innerHTML = rows.length ? rows.map(itemCard).join('') : `<div class="card meta">Nothing here right now.</div>`;
@@ -199,6 +208,65 @@ function editForm(o, isNew) {
   </form>`;
 }
 
+// ---------- Excel import (admins) ----------
+function importView() {
+  const p = state.importPreview, res = state.importResult;
+  let html = `<section class="card">
+    <h3 style="margin-top:0">Import opportunities from Excel</h3>
+    <p class="meta">1. <a href="${TEMPLATE_URL}" download>Download the template</a> and share it with the team. Compulsory columns are marked with an asterisk (*).<br>
+    2. Choose a filled-in file below and check the preview.<br>
+    3. Import. Rows become drafts in <b>Needs review</b> and still have to be opened, verified and published.</p>
+    <label for="importFile">Filled-in template (.xlsx)</label>
+    <input type="file" id="importFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+  </section>`;
+  if (res) {
+    const c = (k) => res.results.filter((r) => r.result === k).length;
+    const issues = res.results.filter((r) => r.result !== 'inserted');
+    html += `<section class="card"><h3 style="margin-top:0">Imported from ${esc(res.fileName)}</h3>
+      <p><span class="ok"><b>${c('inserted')}</b> added to Needs review</span> · ${c('duplicate')} already in BioMatch · <span class="${c('error') ? 'bad' : ''}">${c('error')} with problems</span></p>
+      ${issues.length ? `<table class="imp"><thead><tr><th>Row</th><th>Result</th></tr></thead><tbody>${issues.map((r) => `<tr><td>${esc(r.row)}</td><td>${esc(r.message || r.result)}</td></tr>`).join('')}</tbody></table>` : ''}
+      <div class="steps"><button class="primary" data-act="goto-review">Go to Needs review</button><button data-act="import-reset">Import another file</button></div></section>`;
+  } else if (p) {
+    const ok = p.rows.filter((r) => !r.errors.length);
+    html += `<section class="card"><h3 style="margin-top:0">Preview: ${esc(p.fileName)}</h3>
+      <p>${p.rows.length} row${p.rows.length === 1 ? '' : 's'} found · <span class="ok">${ok.length} ready</span> · <span class="${ok.length < p.rows.length ? 'bad' : ''}">${p.rows.length - ok.length} with problems (left out)</span></p>
+      <table class="imp"><thead><tr><th>Row</th><th>Title</th><th>Institution</th><th>Deadline</th><th>Check</th></tr></thead><tbody>
+      ${p.rows.map((r) => `<tr class="${r.errors.length ? 'row-bad' : ''}"><td>${r.row}</td><td>${esc(r.data.title)}</td><td>${esc(r.data.provider)}</td><td>${esc(r.data.deadline)}</td>
+        <td>${r.errors.length ? `<span class="bad">${esc(r.errors.join('; '))}</span>` : '<span class="ok">Ready</span>'}</td></tr>`).join('')}
+      </tbody></table>
+      <p class="meta">Fix rows with problems in the file and import it again; rows already added will be skipped as duplicates.</p>
+      <div class="steps"><button class="primary" data-act="import-run" ${ok.length && !state.importing ? '' : 'disabled'}>${state.importing ? 'Importing…' : `Import ${ok.length} row${ok.length === 1 ? '' : 's'}`}</button><button data-act="import-reset">Choose another file</button></div></section>`;
+  }
+  return html;
+}
+
+$('#list').addEventListener('change', async (e) => {
+  if (e.target.id !== 'importFile' || !e.target.files?.[0]) return;
+  const file = e.target.files[0];
+  if (file.size > 5 * 1024 * 1024) return toast('That file is larger than 5 MB. Use the BioMatch template.', true);
+  try {
+    const parsed = await parseTemplate(await file.arrayBuffer());
+    if (!parsed.rows.length) return toast('No filled-in rows were found on the Opportunities sheet.', true);
+    if (parsed.rows.length > 500) return toast('Import at most 500 rows at a time.', true);
+    state.importPreview = { fileName: file.name, rows: parsed.rows }; state.importResult = null;
+    render();
+  } catch (err) { toast(err.message || 'This file could not be read.', true); }
+});
+
+async function runImport() {
+  const p = state.importPreview; if (!p || state.importing) return;
+  const rows = p.rows.filter((r) => !r.errors.length).map((r) => r.data);
+  state.importing = true; render();
+  const { data, error } = await sb.rpc('import_drafts', { p_rows: rows, p_source: p.fileName });
+  state.importing = false;
+  if (error) { render(); return toast(friendly(error), true); }
+  const skipped = p.rows.filter((r) => r.errors.length).map((r) => ({ row: r.row, result: 'error', message: r.errors.join('; ') }));
+  state.importResult = { fileName: p.fileName, results: [...data, ...skipped].sort((a, b) => a.row - b.row) };
+  state.importPreview = null;
+  toast(`${data.filter((r) => r.result === 'inserted').length} opportunities added to Needs review`);
+  await loadAll();
+}
+
 // ---------- events (delegated; no inline handlers) ----------
 $('#tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
@@ -232,6 +300,9 @@ $('#list').addEventListener('click', async (e) => {
     case 'unpublish': await rpc('unpublish_opportunity', { p_id:id, p_note:'Taken down by reviewer' }, 'Taken down — moved to Needs review'); break;
     case 'edit': state.editing = id; render(); break;
     case 'cancel': state.editing = state.checking = state.rejecting = null; render(); break;
+    case 'import-run': await runImport(); break;
+    case 'import-reset': state.importPreview = state.importResult = null; render(); break;
+    case 'goto-review': state.importResult = null; state.tab = 'review'; render(); break;
   }
 });
 

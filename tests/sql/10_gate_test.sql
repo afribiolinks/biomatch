@@ -128,4 +128,31 @@ reset role;
 \if :expired_ok \echo PASS expiry \else \echo FAIL expiry \quit \endif
 \if :reopened_ok \echo PASS next cycle reopened as draft \else \echo FAIL reopen \quit \endif
 
+-- ---------------- Excel import (admins only) ----------------
+reset role;
+update team_members set role = 'admin' where user_id = '11111111-1111-1111-1111-111111111111';
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select pg_temp.expect_error($$select import_drafts('[{"title":"x"}]')$$, 'only biomatch admins');
+\echo PASS reviewers cannot import
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select import_drafts('[
+  {"row":2,"title":"Import Test Course","provider":"Wellcome Connecting Science","url":"https://coursesandconferences.wellcomeconnectingscience.org/test-import","opportunity_type":"Training / Short Course","deadline":"2099-05-01","disciplines":["Microbiology"],"career_stages":["PhD"],"submitted_by":"Kofi"},
+  {"row":3,"title":"Dup of row 2","provider":"WCS","url":"https://coursesandconferences.wellcomeconnectingscience.org/test-import/","opportunity_type":"Workshop","deadline":"2099-05-01","disciplines":["Microbiology"]},
+  {"row":4,"title":"Past deadline","provider":"X","url":"https://x.org/a","opportunity_type":"Workshop","deadline":"2001-01-01","disciplines":["Microbiology"]},
+  {"row":5,"title":"Bad type","provider":"X","url":"https://x.org/b","opportunity_type":"Party","deadline":"2099-01-01","disciplines":["Microbiology"]},
+  {"row":6,"title":"No discipline","provider":"X","url":"https://x.org/c","opportunity_type":"Workshop","deadline":"2099-01-01","disciplines":[]},
+  {"row":7,"title":"Bad url","provider":"X","url":"javascript:alert(1)","opportunity_type":"Workshop","deadline":"2099-01-01","disciplines":["Microbiology"]}
+]'::jsonb, 'test.xlsx') as res \gset
+reset role;
+select (:'res'::jsonb->0->>'result') = 'inserted'
+   and (:'res'::jsonb->1->>'result') = 'duplicate'
+   and (:'res'::jsonb->2->>'message') like '%passed%'
+   and (:'res'::jsonb->3->>'result') = 'error'
+   and (:'res'::jsonb->4->>'message') like '%Discipline 1%'
+   and (:'res'::jsonb->5->>'message') like '%https%' as import_ok \gset
+\if :import_ok \echo PASS import: inserted, duplicate and invalid rows reported per row \else \echo FAIL import :res \quit \endif
+select status = 'draft' and origin = 'import' and reviewed_note like '%Submitted by Kofi%' as import_draft
+  from opportunities where title = 'Import Test Course' \gset
+\if :import_draft \echo PASS imported rows are drafts awaiting review \else \echo FAIL import status \quit \endif
+
 \echo ALL GATE TESTS PASSED

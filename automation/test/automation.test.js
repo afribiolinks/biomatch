@@ -232,3 +232,38 @@ test('social links are identical on the website, emails and edge functions', () 
     assert.ok(ts.includes(l.url), `edge functions missing ${l.name}`);
   }
 });
+
+// ---- Excel template import (web/team/import.js) ----
+import { parseTemplate } from '../../web/team/import.js';
+import { toIsoDate } from '../../web/team/xlsx.js';
+
+for (const fixture of ['filled-template.xlsx', 'filled-template-libreoffice.xlsx']) {
+  test(`Excel import reads the template and flags bad rows (${fixture})`, async () => {
+    const b = readFileSync(new URL(`./fixtures/${fixture}`, import.meta.url));
+    const { rows } = await parseTemplate(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), { today: '2026-12-21' });
+    assert.equal(rows.length, 6);
+    const [ok1, ok2, noDeadline, badUrl, past, dup] = rows;
+    assert.deepEqual(ok1.errors, []);
+    assert.equal(ok1.data.deadline, '2027-02-01');
+    assert.deepEqual(ok1.data.career_stages, ['Postdoctoral']);
+    assert.deepEqual(ok2.errors, []);
+    assert.equal(ok2.data.deadline, '2027-03-31', 'text date 31/03/2027 is read day-first');
+    assert.deepEqual(ok2.data.disciplines, ['Microbiology', 'Bioinformatics & Computational Biology']);
+    assert.match(noDeadline.errors.join(), /Deadline is missing/);
+    assert.match(badUrl.errors.join(), /https/);
+    assert.match(past.errors.join(), /has passed/);
+    assert.match(dup.errors.join(), /Same link as row 2/);
+  });
+}
+
+test('template dates: Excel day numbers and typed dates', () => {
+  assert.equal(toIsoDate(46419), '2027-02-01');
+  assert.equal(toIsoDate('31 March 2027'), '2027-03-31');
+  assert.equal(toIsoDate('2027-03-31'), '2027-03-31');
+  assert.equal(toIsoDate('31/02/2027'), '', 'impossible date rejected');
+});
+
+test('template, database import and website use the same disciplines', () => {
+  const sql = readFileSync(new URL('../../supabase/migrations/20261221125800_excel_import.sql', import.meta.url), 'utf8');
+  for (const d of webTax.DISCIPLINES) assert.ok(sql.includes(`'${d}'`), `import function missing ${d}`);
+});
