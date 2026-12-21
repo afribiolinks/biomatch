@@ -155,4 +155,22 @@ select status = 'draft' and origin = 'import' and reviewed_note like '%Submitted
   from opportunities where title = 'Import Test Course' \gset
 \if :import_draft \echo PASS imported rows are drafts awaiting review \else \echo FAIL import status \quit \endif
 
+-- ---------------- Final approval by admins ----------------
+reset role;
+update app_settings set value = 'true' where key in ('publish_requires_admin', 'require_second_reviewer');
+update team_members set role = 'reviewer' where user_id = '22222222-2222-2222-2222-222222222222';
+select (ingest_draft('{"title":"Final approval test","url":"https://example.org/final-approval","opportunity_type":"Workshop","deadline":"2099-03-01","disciplines":["Microbiology"]}'::jsonb)->>'id') as fa \gset
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select record_link_opened(:'fa');
+select verify_opportunity(:'fa', '{"domain_authentic":true,"deadline_confirmed":true,"details_match":true}');
+select pg_temp.expect_error(format('select publish_opportunity(%L)', :'fa'), 'only an admin');
+select release_claim(:'fa');
+\echo PASS reviewer can verify but not publish
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select publish_opportunity(:'fa');
+reset role;
+select status = 'published' as fa_ok from opportunities where id = :'fa' \gset
+\if :fa_ok \echo PASS admin gives final approval \else \echo FAIL admin publish \quit \endif
+update app_settings set value = 'false' where key in ('publish_requires_admin', 'require_second_reviewer');
+
 \echo ALL GATE TESTS PASSED

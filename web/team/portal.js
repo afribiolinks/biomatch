@@ -55,15 +55,17 @@ sb.auth.onAuthStateChange(async (_evt, session) => {
 
 // ---------- data ----------
 async function loadAll() {
-  const [items, team, crawl, digest] = await Promise.all([
+  const [items, team, crawl, settings, digest] = await Promise.all([
     sb.from('opportunities').select('*').order('deadline', { ascending:true, nullsFirst:false }).limit(1000),
     sb.from('team_members').select('user_id,email,display_name'),
     sb.from('crawl_runs').select('*').order('started_at', { ascending:false }).limit(1),
+    sb.from('app_settings').select('key,value'),
     sb.from('digest_runs').select('*').order('slot', { ascending:false }).limit(1),
   ]);
   if (items.error) return toast(friendly(items.error), true);
   state.items = items.data;
   state.team = new Map((team.data || []).map((m) => [m.user_id, m.display_name || m.email]));
+  state.settings = Object.fromEntries((settings.data || []).map((r) => [r.key, r.value]));
   renderStats(crawl.data?.[0], digest.data?.[0]);
   render();
 }
@@ -145,7 +147,7 @@ function itemCard(o) {
       <button class="danger" data-act="reject" data-id="${o.id}">Reject</button>`;
   } else if (o.status === 'verified') {
     actions = `<span class="step-done">✔ verified by ${esc(state.team.get(o.verified_by) || 'team')}</span>
-      <button class="primary" data-act="publish" data-id="${o.id}">3 · Approve &amp; Publish</button>
+      ${publishControl(o)}
       <button data-act="edit" data-id="${o.id}">Edit</button>
       <button class="danger" data-act="reject" data-id="${o.id}">Reject</button>`;
   } else if (o.status === 'published') {
@@ -206,6 +208,18 @@ function editForm(o, isNew) {
     <label>Career stages (none ticked = all)</label>${multi('career_stages', CAREER_STAGES, o.career_stages || [])}
     <div class="steps"><button class="primary" type="submit">${isNew ? 'Add to review queue' : 'Save changes'}</button>${isNew ? '' : '<button type="button" data-act="cancel">Cancel</button>'}</div>
   </form>`;
+}
+
+// Final approval: the database enforces these rules; the portal just explains them.
+function publishControl(o) {
+  const s = state.settings || {};
+  if (s.publish_requires_admin === true && !state.isAdmin) {
+    return `<span class="claimed">Waiting for an admin's final approval</span>`;
+  }
+  if (s.require_second_reviewer === true && o.verified_by === state.me.id) {
+    return `<span class="claimed">You verified this. Another ${s.publish_requires_admin === true ? 'admin' : 'team member'} gives final approval.</span>`;
+  }
+  return `<button class="primary" data-act="publish" data-id="${o.id}">3 · Final approval &amp; Publish</button>`;
 }
 
 // ---------- Excel import (admins) ----------

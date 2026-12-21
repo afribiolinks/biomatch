@@ -28,7 +28,18 @@ Re-importing a corrected file is safe: rows already in BioMatch are skipped as d
    - The **deadline** in BioMatch matches the official page, and the call is open.
    - **Title, type, eligibility and career stages** match the official call.
    - If the automated check failed (often a site blocking robots), confirm the page loads correctly for you.
-3. **Approve & Publish.** Goes live on the public feed and into the next digest. If the "second reviewer" setting is on, a different team member must do this step.
+3. **Final approval & Publish (admins).** Goes live on the public feed and into the next digest. Two rules are on for Afribiolink:
+   - only **admins** can publish (`publish_requires_admin`);
+   - the person who **verified** an item can't also publish it (`require_second_reviewer`).
+
+## Roles
+
+| Role | Can do |
+|---|---|
+| **Reviewer** | Add opportunities (manually or by sending the Excel template to an admin), edit, Open & Inspect, Verify, Reject |
+| **Admin** | Everything a reviewer can, plus **final approval (publish)**, take down live listings, and **Import from Excel** |
+
+Roles are set in the `team_members` table (`role` = `reviewer` or `admin`). Both rules can be switched off in `app_settings`.
 
 **Reject** anything that is spam, closed, a duplicate, outside life sciences, or not open to applicants from Africa.
 
