@@ -41,6 +41,10 @@ Re-importing a corrected file is safe: rows already in BioMatch are skipped as d
 
 Roles are set in the `team_members` table (`role` = `reviewer` or `admin`). Both rules can be switched off in `app_settings`.
 
+**Four-eyes rule** (`require_second_reviewer` = true): the admin who publishes must be a different person from the one who verified. Any admin can publish anything another team member verified.
+
+Current team: Afribiolink Admin, Oluwatunmise Famoyegun and Iyanuoluwa Oyebanji are all **admins**.
+
 **Reject** anything that is spam, closed, a duplicate, outside life sciences, or not open to applicants from Africa.
 
 ## Reading the automatic diagnostics
