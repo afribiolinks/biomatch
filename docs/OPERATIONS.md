@@ -43,6 +43,8 @@ Roles are set in the `team_members` table (`role` = `reviewer` or `admin`). Both
 
 **Four-eyes rule** (`require_second_reviewer` = true): the admin who publishes must be a different person from the one who verified. Any admin can publish anything another team member verified.
 
+**Platform coordinator exception:** an admin with `can_publish_own = true` in `team_members` may verify and publish the same item alone. Currently: Iyanuoluwa Oyebanji (platform coordinator).
+
 Current team: Afribiolink Admin, Oluwatunmise Famoyegun and Iyanuoluwa Oyebanji are all **admins**.
 
 **Reject** anything that is spam, closed, a duplicate, outside life sciences, or not open to applicants from Africa.

@@ -55,6 +55,7 @@ sb.auth.onAuthStateChange(async (_evt, session) => {
   if (!isTeam) { toast('This account is not on the BioMatch team.', true); await sb.auth.signOut(); return; }
   state.me = session.user;
   state.isAdmin = (await sb.rpc('is_team_admin')).data === true;
+  state.canPublishOwn = (await sb.rpc('can_publish_own')).data === true;
   $('#whoName').textContent = session.user.email;
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden'); $('#who').classList.remove('hidden');
   resetIdle(); await loadAll();
@@ -223,7 +224,7 @@ function publishControl(o) {
   if (s.publish_requires_admin === true && !state.isAdmin) {
     return `<span class="claimed">Waiting for an admin's final approval</span>`;
   }
-  if (s.require_second_reviewer === true && o.verified_by === state.me.id) {
+  if (s.require_second_reviewer === true && o.verified_by === state.me.id && !state.canPublishOwn) {
     return `<span class="claimed">You verified this. Another ${s.publish_requires_admin === true ? 'admin' : 'team member'} gives final approval.</span>`;
   }
   return `<button class="primary" data-act="publish" data-id="${o.id}">3 · Final approval &amp; Publish</button>`;

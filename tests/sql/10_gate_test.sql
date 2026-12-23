@@ -171,6 +171,20 @@ select publish_opportunity(:'fa');
 reset role;
 select status = 'published' as fa_ok from opportunities where id = :'fa' \gset
 \if :fa_ok \echo PASS admin gives final approval \else \echo FAIL admin publish \quit \endif
+
+-- ---------------- Platform coordinator may verify and publish own item ----------------
+select (ingest_draft('{"title":"Coordinator test","url":"https://example.org/coordinator","opportunity_type":"Workshop","deadline":"2099-03-01","disciplines":["Microbiology"]}'::jsonb)->>'id') as co \gset
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select record_link_opened(:'co');
+select verify_opportunity(:'co', '{"domain_authentic":true,"deadline_confirmed":true,"details_match":true}');
+select pg_temp.expect_error(format('select publish_opportunity(%L)', :'co'), 'second team member');
+reset role;
+update team_members set can_publish_own = true where user_id = '11111111-1111-1111-1111-111111111111';
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select publish_opportunity(:'co');
+reset role;
+select status = 'published' as co_ok from opportunities where id = :'co' \gset
+\if :co_ok \echo PASS coordinator can verify and publish own item; others still need a second person \else \echo FAIL coordinator \quit \endif
 update app_settings set value = 'false' where key in ('publish_requires_admin', 'require_second_reviewer');
 
 \echo ALL GATE TESTS PASSED
