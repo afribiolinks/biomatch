@@ -7,4 +7,4 @@ export const FUNCTIONS_URL = `${SUPABASE_URL}/functions/v1`;
 
 // Set to true once email sending (Brevo) is set up. While false, the page shows
 // "Email alerts open soon" in place of the sign-up and "Already subscribed?" forms.
-export const SIGNUPS_OPEN = false;
+export const SIGNUPS_OPEN = true;
