@@ -25,6 +25,6 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
           SENDER_EMAIL: ${{ vars.SENDER_EMAIL }}
-          TEAM_ALERT_EMAILS: ${{ vars.TEAM_ALERT_EMAILS }}
+          TEAM_ALERT_EMAILS: ${{ secrets.TEAM_ALERT_EMAILS || vars.TEAM_ALERT_EMAILS }}
           TEAM_PORTAL_URL: ${{ vars.TEAM_PORTAL_URL }}
           DAILY_EMAIL_BUDGET: ${{ vars.DAILY_EMAIL_BUDGET }}

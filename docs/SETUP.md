@@ -75,6 +75,7 @@ Repository → Settings → Secrets and variables → Actions.
 | `GEMINI_API_KEY` | from step 4 |
 | `BREVO_API_KEY` | from step 3 |
 | `BIOMATCH_TOKEN_SECRET` | the secret you generated (same value as in Supabase) |
+| `TEAM_ALERT_EMAILS` | who gets team alerts, e.g. `admin@afribiolinks.com` (comma-separated; team members are added automatically). Keep it a secret, not a variable: variables are printed in the public job logs |
 | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` | only if you use the deploy workflow |
 
 **Variables** (plain settings):
@@ -84,7 +85,6 @@ Repository → Settings → Secrets and variables → Actions.
 | `FUNCTIONS_URL` | `https://YOUR_PROJECT_REF.supabase.co/functions/v1` |
 | `SITE_URL` | `https://afribiolinks.com/biomatch/` |
 | `TEAM_PORTAL_URL` | `https://afribiolinks.com/biomatch/team/` |
-| `TEAM_ALERT_EMAILS` | `admin@afribiolinks.com` (comma-separated; team members are added automatically) |
 | `SENDER_EMAIL` | `contact@afribiolinks.com` |
 | `DAILY_EMAIL_BUDGET` | `270` |
 | `SUPABASE_PROJECT_REF` | only for the deploy workflow |
@@ -107,6 +107,6 @@ The site is published by GitHub Pages at **https://afribiolinks.github.io/biomat
 2. Run it again **without** dry run. Drafts appear in the Team Portal and the team gets an email.
 3. Sign in to the Team Portal and review a few items: Open & Inspect → Verify → Publish.
 4. Subscribe yourself on the public page and confirm via the email link. (Preview mode disappears once `web/config.js` is filled in.)
-5. Actions → **Tuesday & Friday digest** → *Run workflow* (dry run ✔) to see who would get what. Then run with dry run off, or just wait for Tuesday.
+5. Actions → **Tuesday & Friday digest** → *Run workflow* (dry run ✔) to see how many emails would go out (addresses are masked in the log). Then run with dry run off, or just wait for Tuesday.
 
 From then on everything runs on schedule. If a workflow fails, GitHub emails the repository owner.

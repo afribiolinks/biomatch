@@ -370,3 +370,28 @@ test('duplicate key keeps the query that identifies a course, drops tracking tag
   assert.equal(urlKey('http://Example.org/a/?id=5&fbclid=abc'), 'example.org/a?id=5');
   assert.equal(urlKey('https://example.org/a?gclid=1&id=5'), 'example.org/a?id=5');
 });
+
+test('job logs never show a full email address', async (t) => {
+  const { maskEmails } = await import('../lib/privacy.js');
+  assert.equal(maskEmails('to jane.doe+x@mail.example.com, b@example.org'), 'to j***@mail.example.com, b***@example.org');
+
+  const lines = [];
+  t.mock.method(console, 'log', (m) => lines.push(m));
+  t.mock.method(console, 'error', (m) => lines.push(m));
+
+  await createMailer({ cfg: { dryRun: true, dailyEmailBudget: 1 } }).send({ to: 'student@example.com', subject: 'S', kind: 'digest' });
+  const { alertTeam } = await import('../lib/team.js');
+  await alertTeam({ send: async () => { throw new Error('rejected staff@example.com'); } },
+    { heading: 'H', intro: 'I', items: [{ id: 1, title: 'T', url: 'https://example.org/' }] },
+    { dbImpl: { select: async () => [] }, cfg: { teamAlertEmails: ['staff@example.com'], teamPortalUrl: 'https://example.org/' } });
+
+  assert.equal(lines.length, 2);
+  assert.ok(lines.every((l) => l.includes('s***@example.com') && !/student@|staff@/.test(l)), lines.join('\n'));
+});
+
+test('team alert addresses reach every job as a secret, so GitHub hides them in the log', () => {
+  for (const wf of ['digest', 'linkcheck', 'discover']) {
+    const yml = readFileSync(new URL(`../../.github/workflows/${wf}.yml`, import.meta.url), 'utf8');
+    assert.match(yml, /TEAM_ALERT_EMAILS: \$\{\{ secrets\.TEAM_ALERT_EMAILS \|\| vars\.TEAM_ALERT_EMAILS \}\}/, wf);
+  }
+});

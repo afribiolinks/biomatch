@@ -100,7 +100,7 @@ async function main() {
   summary(`## BioMatch digest${catchUp ? ' (catch-up)' : ''} — slot ${r.slot || 'n/a'}
 Status **${r.status}** · emails sent ${r.sent ?? 0} · subscribers with nothing new ${r.noMatches ?? 0} · failures ${r.failures?.length ?? 0}
 ${r.status === 'partial' ? '\n⚠️ Daily email allowance reached — the catch-up run will continue tomorrow at 07:45 WAT.' : ''}`);
-  if (r.failures?.length) console.error(JSON.stringify(r.failures, null, 2));
+  if (r.failures?.length) console.error(maskEmails(JSON.stringify(r.failures, null, 2)));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
