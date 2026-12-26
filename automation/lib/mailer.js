@@ -1,6 +1,7 @@
 // Brevo transactional email with a daily budget guard and logging.
 import { config } from './config.js';
 import { db } from './db.js';
+import { maskEmails } from './privacy.js';
 
 export class BudgetExhausted extends Error {}
 
@@ -19,7 +20,7 @@ export function createMailer({ fetchImpl = fetch, dbImpl = db, cfg = config } = 
     if ((await remainingToday()) <= 0) throw new BudgetExhausted('Daily email budget used up');
 
     if (cfg.dryRun) {
-      console.log(`[dry-run] ${kind} -> ${to}: ${subject}`);
+      console.log(`[dry-run] ${kind} -> ${maskEmails(to)}: ${subject}`);
       remaining -= 1;
       return { ok: true, id: 'dry-run' };
     }

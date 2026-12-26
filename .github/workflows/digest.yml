@@ -47,7 +47,7 @@ jobs:
           FUNCTIONS_URL: ${{ vars.FUNCTIONS_URL }}
           SITE_URL: ${{ vars.SITE_URL }}
           SENDER_EMAIL: ${{ vars.SENDER_EMAIL }}
-          TEAM_ALERT_EMAILS: ${{ vars.TEAM_ALERT_EMAILS }}
+          TEAM_ALERT_EMAILS: ${{ secrets.TEAM_ALERT_EMAILS || vars.TEAM_ALERT_EMAILS }}
           TEAM_PORTAL_URL: ${{ vars.TEAM_PORTAL_URL }}
           DAILY_EMAIL_BUDGET: ${{ vars.DAILY_EMAIL_BUDGET }}
           MAX_ITEMS_PER_DIGEST: ${{ vars.MAX_ITEMS_PER_DIGEST }}
