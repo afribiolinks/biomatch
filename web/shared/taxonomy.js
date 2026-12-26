@@ -13,6 +13,7 @@ export const DISCIPLINES = [
   'Environmental & Marine Biology'
 ];
 export const ALL_DISCIPLINES = 'All Life Sciences';
+export const SUBSCRIBER_TYPES = ['individual', 'institution'];
 export const CAREER_STAGES = ['Undergraduate', 'Masters', 'PhD', 'Postdoctoral', 'Early-Career Scientist'];
 export const OPPORTUNITY_TYPES = [
   'Full Scholarship',

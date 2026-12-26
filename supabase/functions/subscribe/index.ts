@@ -2,7 +2,7 @@
 // Double opt-in stops people signing up someone else's address and protects the email allowance.
 import { socialFooterText } from "../_shared/social.ts";
 import { cfg, db, emailShell, esc, json, cors, randomToken, recentEmails, sendEmail, sha256 } from "../_shared/core.ts";
-import { CAREER_STAGES, DISCIPLINES, OPPORTUNITY_TYPES, REGIONS } from "../_shared/taxonomy.ts";
+import { ALL_DISCIPLINES, CAREER_STAGES, DISCIPLINES, OPPORTUNITY_TYPES, REGIONS, SUBSCRIBER_TYPES } from "../_shared/taxonomy.ts";
 
 const GENERIC = { ok: true, message: "Check your inbox for a confirmation link to activate your BioMatch alerts." };
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -17,6 +17,9 @@ Deno.serve(async (req) => {
   if (str(b.website, 200)) return json(req, GENERIC); // honeypot field: bots fill it, people don't
 
   const email = str(b.email, 254).toLowerCase();
+  const subscriberType = str(b.subscriber_type, 20) || "individual"; // absent on pages cached before institutions were added
+  const isInstitution = subscriberType === "institution";
+  const institutionName = isInstitution ? str(b.institution_name, 160).replace(/\s+/g, " ") : "";
   const discipline = str(b.discipline, 80);
   const careerStages = Array.isArray(b.career_stages) ? [...new Set(b.career_stages.map((t) => str(t, 40)))] : [];
   const region = str(b.region, 40);
@@ -26,7 +29,9 @@ Deno.serve(async (req) => {
 
   const errors: string[] = [];
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.push("A valid email address is required");
-  if (!DISCIPLINES.includes(discipline)) errors.push("Choose your primary discipline");
+  if (!SUBSCRIBER_TYPES.includes(subscriberType)) errors.push("Choose who the alerts are for");
+  if (isInstitution && institutionName.length < 2) errors.push("Enter the name of your institution");
+  if (!DISCIPLINES.includes(discipline) && !(isInstitution && discipline === ALL_DISCIPLINES)) errors.push("Choose your primary discipline");
   if (!careerStages.length || careerStages.some((s) => !CAREER_STAGES.includes(s))) errors.push("Choose at least one career stage");
   if (region && !REGIONS.includes(region)) errors.push("Choose your region");
   if (types.some((t) => !OPPORTUNITY_TYPES.includes(t))) errors.push("Unknown opportunity type");
@@ -44,6 +49,7 @@ Deno.serve(async (req) => {
 
     const token = randomToken();
     const row = {
+      subscriber_type: subscriberType, institution_name: institutionName || null,
       email, full_name: str(b.full_name, 120) || null, country: str(b.country, 80) || null, region: region || null,
       discipline, extra_disciplines: extra.slice(0, 3), career_stages: careerStages,
       opportunity_types: types, phone: phone || null, whatsapp_opt_in: phone ? b.whatsapp_opt_in === true : false,
@@ -61,12 +67,14 @@ Deno.serve(async (req) => {
       [{ id }] = await db("subscribers", { method: "POST", body: [row] });
     }
 
+    // The institution's name is left out of this email: it goes to an unconfirmed address,
+    // so free text typed by whoever filled in the form must not appear in it.
     const link = `${cfg.functionsUrl}/confirm?id=${id}&t=${token}`;
     await sendEmail({
       to: email, kind: "confirm", subscriberId: id,
       subject: "Confirm your BioMatch opportunity alerts",
       html: emailShell(`<p>Hello${row.full_name ? ` ${esc(row.full_name.split(" ")[0])}` : ""},</p>
-<p>Please confirm you want verified <b>${esc(discipline)}</b> opportunities for <b>${esc(careerStages.join(", "))}</b> applicants, sent on Tuesdays and Fridays.</p>
+<p>Please confirm you want ${isInstitution ? "your institution to receive " : ""}verified <b>${esc(discipline)}</b> opportunities for <b>${esc(careerStages.join(", "))}</b> applicants, sent on Tuesdays and Fridays.</p>
 <p><a href="${esc(link)}" style="display:inline-block;padding:10px 16px;background:#0A2563;color:#fff;text-decoration:none;border-radius:4px">Confirm my subscription</a></p>
 <p style="font-size:13px;color:#5b6b63">This link expires in 48 hours.</p>`),
       text: `Confirm your BioMatch alerts (${discipline}, ${careerStages.join(", ")}): ${link}\nThis link expires in 48 hours.\n\n${socialFooterText()}`,

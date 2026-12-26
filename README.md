@@ -5,7 +5,7 @@ An [Afribiolink Academy](https://afribiolinks.com) service · © 2026 Afribiolin
 
 **Live site:** https://afribiolinks.github.io/biomatch/
 
-BioMatch finds international fellowships, scholarships, courses, workshops, conferences and travel grants for life scientists across Africa and the Global South. A person checks every link before it goes live, and subscribers get only the matches for their discipline, career stage and preferred opportunity types, on Tuesdays and Fridays at 08:00 WAT.
+BioMatch finds international fellowships, scholarships, courses, workshops, conferences and travel grants for life scientists across Africa and the Global South. A person checks every link before it goes live, and subscribers (individuals or institutions) get only the matches for their discipline, career stage and preferred opportunity types, on Tuesdays and Fridays at 08:00 WAT.
 
 No student accounts or passwords, and nothing to pay at the current scale.
 

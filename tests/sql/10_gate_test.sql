@@ -187,6 +187,16 @@ select status = 'published' as co_ok from opportunities where id = :'co' \gset
 \if :co_ok \echo PASS coordinator can verify and publish own item; others still need a second person \else \echo FAIL coordinator \quit \endif
 update app_settings set value = 'false' where key in ('publish_requires_admin', 'require_second_reviewer');
 
+-- ---------------- Institution subscribers ----------------
+insert into subscribers (email, discipline, career_stages, consent_version, consent_at)
+  values ('student@example.org', 'Microbiology', '{PhD}', 'v1', now());
+insert into subscribers (email, discipline, career_stages, consent_version, consent_at, subscriber_type, institution_name)
+  values ('office@example.org', 'All Life Sciences', '{PhD}', 'v1', now(), 'institution', 'Example University');
+select pg_temp.expect_error($$update subscribers set institution_name = null where email = 'office@example.org'$$, 'subscribers_institution_has_name');
+select pg_temp.expect_error($$update subscribers set institution_name = 'X University' where email = 'student@example.org'$$, 'subscribers_institution_has_name');
+select subscriber_type = 'individual' as inst_ok from subscribers where email = 'student@example.org' \gset
+\if :inst_ok \echo PASS institutions need a name; everyone else stays an individual \else \echo FAIL institutions \quit \endif
+
 \echo ALL GATE TESTS PASSED
 
 -- URL key keeps the query, drops tracking parameters (matches automation/lib/pages.js urlKey)

@@ -10,6 +10,9 @@ export const DISCIPLINES = [
   "Agricultural & Plant Sciences",
   "Environmental & Marine Biology"
 ];
+// Institutions may follow every discipline at once; individuals pick one.
+export const ALL_DISCIPLINES = "All Life Sciences";
+export const SUBSCRIBER_TYPES = ["individual", "institution"];
 export const CAREER_STAGES = ["Undergraduate", "Masters", "PhD", "Postdoctoral", "Early-Career Scientist"];
 export const OPPORTUNITY_TYPES = [
   "Full Scholarship",

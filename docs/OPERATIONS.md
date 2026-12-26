@@ -91,5 +91,7 @@ GitHub → Actions → pick the workflow → *Run workflow*. Every workflow has 
 - **No Monday email:** check Actions → Weekly discovery. A red run means a key expired or Gemini's quota ran out.
 - **Digest status "partial":** the daily email allowance ran out. The Wed/Sat catch-up finishes automatically.
 - **A student reports a wrong listing:** Team Portal → Live → *Take down*. It's off the feed instantly.
+- **Institution subscribers:** they get the same Tuesday and Friday alerts. To list them (Supabase SQL editor):
+  `select institution_name, full_name, email, country from subscribers where subscriber_type = 'institution' and status = 'active';`
 - **Data deletion request:** students can do this themselves (unsubscribe link, or profile → delete). To do it for them:
   `delete from subscribers where email_lower = lower('their@email');`

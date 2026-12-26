@@ -15,7 +15,7 @@ The table below lists the v0.14 features that were kept or replaced.
 | v0.14 feature | v0.23 |
 |---|---|
 | Hero, Live Verification Audit Feed, trust metrics, How It Works | Short intro, a "Closing soon" list (4 nearest deadlines), and "How listings are checked" in three steps. The metric cards and slogans are removed. |
-| Registration form (name, email, phone, country, region, discipline, multi career stage, multi funding type) | Same fields. Phone is optional, with a separate WhatsApp opt-in. Explicit consent checkbox (`CONSENT-ABL-2027-V1`). Double opt-in by email. |
+| Registration form (name, email, phone, country, region, discipline, multi career stage, multi funding type) | Same fields. Phone is optional, with a separate WhatsApp opt-in. Explicit consent checkbox (`CONSENT-ABL-2027-V1`). Double opt-in by email. "My institution" adds an institution name, treats the full name as the contact person, and allows "All Life Sciences" as the discipline. |
 | Discipline picker filters the feed | Same, both ways. Calls tagged "All Life Sciences" appear under every discipline. |
 | Feed: search, status pills (open / closing soon / saved), removable filter chips | Same. Deadlines and countdowns come from real dates. Expired items never show. |
 | Bookmarks | Same, kept on the student's own device (`localStorage`); expired bookmarks are cleaned up. |

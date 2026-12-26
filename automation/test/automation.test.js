@@ -138,6 +138,8 @@ test('taxonomy is identical across crawler, web and edge functions', () => {
   assert.deepEqual(list('CAREER_STAGES'), webTax.CAREER_STAGES);
   assert.deepEqual(list('OPPORTUNITY_TYPES'), webTax.OPPORTUNITY_TYPES);
   assert.deepEqual(list('REGIONS'), webTax.REGIONS);
+  assert.deepEqual(list('SUBSCRIBER_TYPES'), webTax.SUBSCRIBER_TYPES);
+  assert.ok(ts.includes(`ALL_DISCIPLINES = "${webTax.ALL_DISCIPLINES}"`));
 });
 
 // ---- digest run end-to-end with an in-memory database ----
@@ -221,6 +223,18 @@ test('alert emails show the institution and Afribiolink channels', () => {
   assert.ok(m.subject.includes('EMBO'));
   const social = JSON.parse(readFileSync(new URL('../config/social.json', import.meta.url))).links;
   for (const l of social) assert.ok(m.html.includes(l.url) && m.text.includes(l.url), `missing ${l.name}`);
+});
+
+test('institutions: may follow all disciplines, and their alert names the institution', () => {
+  const inst = { ...sub, subscriber_type: 'institution', institution_name: 'Dept <of> Biology', discipline: 'All Life Sciences' };
+  assert.equal(matches(inst, opp({ disciplines: ['Biochemistry'] })), true);
+  assert.equal(matches(inst, opp({ career_stages: ['Postdoctoral'] })), false, 'stage still has to match');
+  const cfg = { siteUrl: 'https://x/', functionsUrl: 'https://p/functions/v1', tokenSecret: 's' };
+  const m = digestEmail({ subscriber: inst, today: '2026-12-15', cfg, items: [opp({})] });
+  assert.ok(m.html.includes('the preferences set for Dept &lt;of&gt; Biology') && !m.html.includes('Dept <of>'));
+  assert.ok(m.text.includes('Dept <of> Biology'));
+  const person = digestEmail({ subscriber: sub, today: '2026-12-15', cfg, items: [opp({})] });
+  assert.ok(person.html.includes('matches your preferences') && !person.html.includes('students and staff'));
 });
 
 test('social links are identical on the website, emails and edge functions', () => {

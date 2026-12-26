@@ -5,11 +5,11 @@
 //   { action: "delete", session }                  -> deletes all data
 import { socialFooterText } from "../_shared/social.ts";
 import { cfg, cors, db, emailShell, json, makeSession, readSession, recentEmails, sendEmail, sha256, sixDigitCode, timingSafeEqual } from "../_shared/core.ts";
-import { CAREER_STAGES, DISCIPLINES, OPPORTUNITY_TYPES, REGIONS } from "../_shared/taxonomy.ts";
+import { ALL_DISCIPLINES, CAREER_STAGES, DISCIPLINES, OPPORTUNITY_TYPES, REGIONS, SUBSCRIBER_TYPES } from "../_shared/taxonomy.ts";
 
 const CODE_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
-const PROFILE_FIELDS = "id,email,full_name,country,region,discipline,extra_disciplines,career_stages,opportunity_types,phone,whatsapp_opt_in,consent_version,consent_at";
+const PROFILE_FIELDS = "id,email,subscriber_type,institution_name,full_name,country,region,discipline,extra_disciplines,career_stages,opportunity_types,phone,whatsapp_opt_in,consent_version,consent_at";
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const codeHash = (subId: string, code: string) => sha256(`${cfg.secret}:${subId}:${code}`);
 
@@ -66,11 +66,20 @@ Deno.serve(async (req) => {
         if (!id) return json(req, { error: "Your session expired. Request a new code." }, 401);
         const p = (b.profile ?? {}) as Record<string, unknown>;
         const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+        const isInstitution = p.subscriber_type === "institution";
+        if (p.subscriber_type !== undefined) {
+          if (!SUBSCRIBER_TYPES.includes(str(p.subscriber_type, 20))) return json(req, { error: "Unknown subscriber type" }, 422);
+          const name = isInstitution ? str(p.institution_name, 160).replace(/\s+/g, " ") : "";
+          if (isInstitution && name.length < 2) return json(req, { error: "Enter the name of your institution" }, 422);
+          patch.subscriber_type = p.subscriber_type;
+          patch.institution_name = name || null;
+        }
         if (p.full_name !== undefined) patch.full_name = str(p.full_name, 120) || null;
         if (p.country !== undefined) patch.country = str(p.country, 80) || null;
         if (p.discipline !== undefined) {
-          if (!DISCIPLINES.includes(str(p.discipline, 80))) return json(req, { error: "Unknown discipline" }, 422);
-          patch.discipline = str(p.discipline, 80);
+          const d = str(p.discipline, 80);
+          if (!DISCIPLINES.includes(d) && !(isInstitution && d === ALL_DISCIPLINES)) return json(req, { error: "Unknown discipline" }, 422);
+          patch.discipline = d;
         }
         if (p.extra_disciplines !== undefined) {
           const x = Array.isArray(p.extra_disciplines) ? p.extra_disciplines.map((d) => str(d, 80)) : [];
