@@ -7,6 +7,11 @@ import { DISCIPLINES, ALL_DISCIPLINES, CAREER_STAGES, OPPORTUNITY_TYPES, REGIONS
 
 const VERSION = 'v0.23';
 const DEMO = !SUPABASE_URL || SUPABASE_URL.includes('YOUR-PROJECT-REF');
+// Starting choices for each kind of subscriber; institutions usually serve every stage.
+const DEFAULTS = {
+  individual: { stages: ['Undergraduate', 'Masters'], types: ['Full Scholarship', 'Research Internship'] },
+  institution: { stages: [...CAREER_STAGES], types: [...OPPORTUNITY_TYPES] },
+};
 const SAVED_KEY = 'biomatch_saved_ids';
 const ICONS = 'assets/icons.svg';
 
@@ -32,8 +37,9 @@ const state = {
   items: [],
   saved: storage.get(),
   filter: { discipline: 'All Disciplines', status: 'all', keyword: '' },
-  stages: ['Undergraduate', 'Masters'],
-  types: ['Full Scholarship', 'Research Internship'],
+  subscriberType: 'individual',
+  stages: [...DEFAULTS.individual.stages],
+  types: [...DEFAULTS.individual.types],
   detailId: null,
   session: null,          // returning-subscriber session after the 6-digit code
   lookupEmail: '',
@@ -173,7 +179,7 @@ function renderFeed() {
 }
 
 function setDiscipline(v, { fromForm = false } = {}) {
-  state.filter.discipline = v || 'All Disciplines';
+  state.filter.discipline = !v || v === ALL_DISCIPLINES ? 'All Disciplines' : v;
   $('feedDisciplineFilter').value = state.filter.discipline;
   if (!fromForm && DISCIPLINES.includes(v)) $('subDiscipline').value = v;
   renderFeed();
@@ -232,13 +238,34 @@ function openDetail(id) {
 }
 
 // ---------- registration ----------
+function setSubscriberType(type, { keepChoices = false } = {}) {
+  const prev = state.subscriberType;
+  const institution = type === 'institution';
+  state.subscriberType = type;
+  document.querySelectorAll('input[name="subscriberType"]').forEach((r) => { r.checked = r.value === type; });
+  $('institutionRow').classList.toggle('hidden', !institution);
+  $('subFullNameLabel').textContent = institution ? 'Contact person' : 'Full name';
+  const discipline = $('subDiscipline').value;
+  fillSelect($('subDiscipline'), institution ? [ALL_DISCIPLINES, ...DISCIPLINES] : DISCIPLINES, { placeholder: 'Select' });
+  $('subDiscipline').value = DISCIPLINES.includes(discipline) || institution ? discipline : '';
+  // Move to the new starting choices only where the visitor has not changed the old ones.
+  if (!keepChoices && prev !== type) {
+    for (const key of ['stages', 'types']) {
+      const was = DEFAULTS[prev][key];
+      if (state[key].length === was.length && was.every((v) => state[key].includes(v))) state[key] = [...DEFAULTS[type][key]];
+    }
+  }
+  renderPills();
+}
 function formError(msg) {
   const el = $('formError');
   if (!msg) { hide(el); el.textContent = ''; return; }
   el.textContent = msg; show(el); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 function readForm() {
+  const institution = state.subscriberType === 'institution';
   return {
+    subscriber_type: state.subscriberType, institution_name: institution ? $('subInstitution').value.trim() : '',
     full_name: $('subFullName').value.trim(), email: $('subEmail').value.trim().toLowerCase(),
     phone: $('subPhone').value.trim(), whatsapp_opt_in: $('subWhatsapp').checked && Boolean($('subPhone').value.trim()),
     country: $('subCountry').value.trim(), region: $('subRegion').value, discipline: $('subDiscipline').value,
@@ -246,12 +273,14 @@ function readForm() {
   };
 }
 function validate(f, { requireConsent }) {
-  if (!f.full_name) return 'Please enter your full name.';
+  const institution = f.subscriber_type === 'institution';
+  if (institution && f.institution_name.length < 2) return 'Please enter the name of your institution.';
+  if (!f.full_name) return institution ? 'Please enter the name of a contact person.' : 'Please enter your full name.';
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) return 'Please enter a valid email address.';
   if (f.phone && !/^\+?[0-9 ()-]{7,30}$/.test(f.phone)) return 'Phone number format looks wrong. Use digits, spaces and an optional +.';
   if (!f.country) return 'Please enter your country.';
   if (!f.region) return 'Please select your geographic region.';
-  if (!f.discipline) return 'Please select your primary life science discipline.';
+  if (!f.discipline) return institution ? 'Please select a discipline, or All Life Sciences.' : 'Please select your primary life science discipline.';
   if (!f.career_stages.length) return 'Select at least one career stage.';
   if (!f.opportunity_types.length) return 'Select at least one opportunity type.';
   if (requireConsent && !$('subConsent').checked) return 'Agree to the privacy notice to subscribe.';
@@ -314,6 +343,8 @@ async function verifyCode() {
       ? (code === '123456' ? { session: 'demo', profile: { email: state.lookupEmail, full_name: 'Amina Okonkwo', country: 'Nigeria', region: 'West Africa', discipline: 'Microbiology', career_stages: ['Undergraduate', 'Masters'], opportunity_types: ['Research Internship', 'Full Scholarship'], phone: '', whatsapp_opt_in: false } } : (() => { throw new Error('That code is not valid or has expired.'); })())
       : await API.verifyCode(state.lookupEmail, code);
     state.session = session;
+    setSubscriberType(profile.subscriber_type === 'institution' ? 'institution' : 'individual', { keepChoices: true });
+    $('subInstitution').value = profile.institution_name || '';
     $('subFullName').value = profile.full_name || '';
     $('subEmail').value = profile.email; $('subEmail').readOnly = true;
     $('subPhone').value = profile.phone || ''; $('subWhatsapp').checked = Boolean(profile.whatsapp_opt_in);
@@ -334,8 +365,8 @@ async function verifyCode() {
 function endEdit() {
   state.session = null;
   $('studentSubscriptionForm').reset(); $('subEmail').readOnly = false;
-  state.stages = ['Undergraduate', 'Masters']; state.types = ['Full Scholarship', 'Research Internship'];
-  renderPills(); syncWhatsapp();
+  state.stages = [...DEFAULTS.individual.stages]; state.types = [...DEFAULTS.individual.types];
+  setSubscriberType('individual', { keepChoices: true }); syncWhatsapp();
   show($('consentRow'), 'flex');
   $('subscribeSubmitLabel').textContent = 'Subscribe';
   $('lookupCodeInput').value = ''; lookupStep('email');
@@ -440,6 +471,9 @@ document.addEventListener('keydown', (e) => {
   $(id).addEventListener('click', (e) => { if (e.target.id === id) closeModals(); }); // click on backdrop
 });
 $('studentSubscriptionForm').addEventListener('submit', onSubmit);
+document.querySelectorAll('input[name="subscriberType"]').forEach((r) => {
+  r.addEventListener('change', () => { formError(null); setSubscriberType(r.value); });
+});
 $('subDiscipline').addEventListener('change', (e) => setDiscipline(e.target.value, { fromForm: true }));
 $('feedDisciplineFilter').addEventListener('change', (e) => setDiscipline(e.target.value));
 $('feedKeywordInput').addEventListener('input', (e) => { state.filter.keyword = e.target.value; renderFeed(); });

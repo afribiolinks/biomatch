@@ -41,6 +41,7 @@ ${inner}
 
 export function digestEmail({ subscriber, items, today, cfg }) {
   const name = subscriber.full_name ? esc(subscriber.full_name.split(' ')[0]) : 'there';
+  const institution = subscriber.subscriber_type === 'institution' ? subscriber.institution_name : null;
   const unsub = unsubscribeUrl(cfg, subscriber.id);
   const manage = `${cfg.siteUrl}#manage`;
 
@@ -64,9 +65,9 @@ ${row('Institution', o.provider)}${row('Location', o.location)}${row('Type', o.o
 
   const html = shell(
     `<tr><td style="padding:20px 24px 8px;font-size:15px">Hello ${name},<br><br>
-${items.length === 1 ? 'This new listing matches' : `These ${items.length} new listings match`} your preferences: ${esc(subscriber.discipline)}; ${esc((subscriber.career_stages || []).join(', '))}.
-Each link and deadline was checked by the Afribiolink Scientific team.</td></tr>${cards}`,
-    `You receive this because you subscribed to BioMatch (consent ${esc(subscriber.consent_version)}).<br>
+${items.length === 1 ? 'This new listing matches' : `These ${items.length} new listings match`} ${institution ? `the preferences set for ${esc(institution)}` : 'your preferences'}: ${esc(subscriber.discipline)}; ${esc((subscriber.career_stages || []).join(', '))}.
+Each link and deadline was checked by the Afribiolink Scientific team.${institution ? ' Please share them with your students and staff.' : ''}</td></tr>${cards}`,
+    `You receive this because you subscribed ${institution ? `${esc(institution)} ` : ''}to BioMatch (consent ${esc(subscriber.consent_version)}).<br>
 <a href="${esc(manage)}" style="color:#0A2563">Update preferences</a> ·
 <a href="${esc(unsub)}" style="color:#0A2563">Unsubscribe and delete my data</a><br><br>
 ${socialHtml()}<br><br>
@@ -75,7 +76,7 @@ Afribiolink Academy, a service of Afribiolink Scientific Limited, afribiolinks.c
 
   const text = [
     `Hello ${subscriber.full_name || 'there'},`, '',
-    `New verified opportunities for ${subscriber.discipline} · ${(subscriber.career_stages || []).join(', ')}:`, '',
+    `New verified opportunities for ${institution ? `${institution}: ` : ''}${subscriber.discipline} · ${(subscriber.career_stages || []).join(', ')}:`, '',
     ...items.map((o) => [`- ${o.title}`, o.provider && `  Institution: ${o.provider}`, o.location && `  Location: ${o.location}`,
       `  Type: ${o.opportunity_type}`, `  Deadline: ${fmtDate(o.deadline)} (${daysLeft(o.deadline, today)} days left)`, `  ${safeUrl(o.url)}`].filter(Boolean).join('\n')),
     '', `Update preferences: ${manage}`, `Unsubscribe and delete my data: ${unsub}`, '', socialText(),

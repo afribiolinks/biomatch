@@ -7,7 +7,9 @@ const norm = (s) => String(s || '').trim().toLowerCase();
 export function matches(sub, opp) {
   const subDisciplines = [sub.discipline, ...(sub.extra_disciplines || [])].map(norm);
   const oppDisciplines = (opp.disciplines || []).map(norm);
+  // Institutions may follow every discipline ('All Life Sciences').
   const disciplineOk = oppDisciplines.includes(norm(ALL_DISCIPLINES))
+    || subDisciplines.includes(norm(ALL_DISCIPLINES))
     || oppDisciplines.some((d) => subDisciplines.includes(d));
   if (!disciplineOk) return false;
 

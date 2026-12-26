@@ -125,6 +125,7 @@
             <h2 id="alertsHeading" class="text-2xl">Email alerts</h2>
             <div id="alertsIntro">
             <p class="mt-2 text-sm text-muted">No account or password. You can unsubscribe from any email.</p>
+            <p class="mt-2 text-sm text-muted">Universities, departments and institutes can subscribe too, and share listings with their students and staff.</p>
             <p class="mt-2 text-sm text-muted">Updates are also posted on the <a href="https://whatsapp.com/channel/0029Vb7aba7Gk1Fpp7wAyj31" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1"><svg class="b h-3.5 w-3.5 text-[#25D366]" aria-hidden="true"><use href="assets/icons.svg#brand-whatsapp"/></svg>Afribiolink Scientific WhatsApp channel</a>.</p>
             </div>
 
@@ -134,7 +135,14 @@
             </div>
 
             <form id="studentSubscriptionForm" class="mt-5 space-y-4" novalidate>
-              <div><label for="subFullName" class="label">Full name</label>
+              <fieldset><legend class="label">Who are these alerts for?</legend>
+                <div class="flex flex-wrap gap-x-6 gap-y-2">
+                  <label class="flex items-center gap-2"><input type="radio" name="subscriberType" value="individual" checked />Me</label>
+                  <label class="flex items-center gap-2"><input type="radio" name="subscriberType" value="institution" />My institution</label>
+                </div></fieldset>
+              <div id="institutionRow" class="hidden"><label for="subInstitution" class="label">Institution name</label>
+                <input type="text" id="subInstitution" maxlength="160" autocomplete="organization" class="field" /></div>
+              <div><label for="subFullName" id="subFullNameLabel" class="label">Full name</label>
                 <input type="text" id="subFullName" required maxlength="120" autocomplete="name" class="field" /></div>
               <div><label for="subEmail" class="label">Email</label>
                 <input type="email" id="subEmail" required maxlength="254" autocomplete="email" class="field read-only:bg-surface" /></div>
@@ -273,7 +281,7 @@
       <p class="text-sm text-muted">Version <span data-consent-version></span></p>
       <div class="mt-5 max-w-[65ch] space-y-3">
         <p><strong>Who we are.</strong> BioMatch is an Afribiolink Academy service. The data controller is Afribiolink Scientific Limited (afribiolinks.com, contact@afribiolinks.com).</p>
-        <p><strong>What we collect.</strong> Name, email, country, region, discipline, career stages and opportunity types. Phone is optional and is used for WhatsApp only if you tick that box.</p>
+        <p><strong>What we collect.</strong> Name, email, country, region, discipline, career stages and opportunity types. If you subscribe for an institution, we also keep its name, and your name as the contact person. Phone is optional and is used for WhatsApp only if you tick that box.</p>
         <p><strong>Why.</strong> To send you matching listings on Tuesdays and Fridays and to let you change your details. Legal basis: your consent (Nigeria Data Protection Act 2023, GDPR).</p>
         <p><strong>Sharing.</strong> We do not sell or share your details. They are stored with our database and email providers (Supabase, Brevo), which may process data outside your country.</p>
         <p><strong>Retention.</strong> Until you unsubscribe. Unsubscribing deletes your record. Unconfirmed sign-ups are removed when the confirmation link expires.</p>
