@@ -99,6 +99,15 @@
         "https://www.thephage.xyz/jobs/",
         "https://www.thephage.xyz/jobs/page/2/"
       ]
+    },
+    {
+      "name": "FindAPhD (Biological Sciences)",
+      "domain": "findaphd.com",
+      "aggregator": true,
+      "pages": [
+        "https://www.findaphd.com/phds/phd.aspx?DID=4",
+        "https://www.findaphd.com/phds/phd.aspx?DID=4&PG=2"
+      ]
     }
   ],
   "disciplines": [

@@ -145,7 +145,7 @@ List every opportunity on this page that students or researchers can apply for a
 Rules:
 - Use only facts written on the page. Never guess or invent anything.
 ${source.aggregator
-  ? '- provider: the university, institute or funder offering the position (never the job board itself).\n- Leave out ordinary paid jobs (technician, engineer, manager, industry or company roles, and postdoc posts that are not fellowships). Keep PhD studentships, fellowships, internships, courses and grants.'
+  ? '- provider: the university, institute or funder offering the position (never the job board itself).\n- Leave out ordinary paid jobs (technician, engineer, manager, industry or company roles, and postdoc posts that are not fellowships). Keep PhD studentships, fellowships, internships, courses and grants.\n- Leave out anything open only to UK/home/domestic students or one country\'s citizens, and anything marked self-funded or awaiting funding. Keep items marked "Students Worldwide" or open to international applicants.'
   : `- provider: "${source.name}" unless the page names a different organiser.`}
 - url: the link written on the page for that specific opportunity (links appear as [link: ...]). If this page itself is the opportunity, use the page address. Never make up a link.
 - deadline: the application deadline as YYYY-MM-DD. For conferences use the bursary or travel-grant deadline if there is one, otherwise the registration deadline. If the page gives a relative deadline such as "closes in 11 days", work out the date from today's date. If no deadline is written or it says "open until filled", use "".
