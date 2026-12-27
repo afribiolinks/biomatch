@@ -76,6 +76,10 @@ Every Monday BioMatch **reads the institutions' own pages** listed in `automatio
   "pages": ["https://www.example.org/fellowships/", "https://www.example.org/courses/"] }
 ```
 
+**Job boards** (sites that list other organisations' positions) get `"aggregator": true`. BioMatch then names the real university as the institution and leaves out ordinary paid jobs. Their links point to the board's own page, so reviewers should click through to the employer's official advert before verifying. Currently: The Phage (thephage.xyz).
+
+Not added, on purpose: ECRcentral (one 400 KB page with month-only deadlines) and FindAPhD (listings don't load as readable text, and most UK PhDs are for home students only). The team can add good finds from these by hand or with the Excel template.
+
 Currently skipped (no readable listing page yet): Royal Society of Biology, African Academy of Sciences, DAAD.
 
 Optional GitHub **variables**: `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), `DISCOVERY_MAX_PAGES` (default 30), `DISCOVERY_MODE=search` (Google Search instead of page reading; needs a billing-enabled Gemini project).

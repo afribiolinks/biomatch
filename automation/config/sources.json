@@ -90,6 +90,15 @@
         "https://www.febs.org/listings/advanced-courses/",
         "https://www.febs.org/events/advanced-courses/febs-youth-travel-fund-grants/"
       ]
+    },
+    {
+      "name": "The Phage (phage & microbiology jobs board)",
+      "domain": "thephage.xyz",
+      "aggregator": true,
+      "pages": [
+        "https://www.thephage.xyz/jobs/",
+        "https://www.thephage.xyz/jobs/page/2/"
+      ]
     }
   ],
   "disciplines": [

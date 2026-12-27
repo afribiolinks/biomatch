@@ -134,7 +134,9 @@ ${findings}` }] }],
 // Read one official page and return the open calls on it.
 export async function extractFromPage({ source, pageUrl, text, today, disciplines }, { fetchImpl, cfg } = {}) {
   const json = await generate({
-    contents: [{ role: 'user', parts: [{ text: `You are reading a page from the official website of ${source.name} (${source.domain}).
+    contents: [{ role: 'user', parts: [{ text: `${source.aggregator
+      ? `You are reading a page from ${source.name} (${source.domain}), a job board that lists positions offered by other organisations.`
+      : `You are reading a page from the official website of ${source.name} (${source.domain}).`}
 Page address: ${pageUrl}
 Today is ${today}.
 
@@ -142,9 +144,11 @@ List every opportunity on this page that students or researchers can apply for a
 
 Rules:
 - Use only facts written on the page. Never guess or invent anything.
-- provider: "${source.name}" unless the page names a different organiser.
+${source.aggregator
+  ? '- provider: the university, institute or funder offering the position (never the job board itself).\n- Leave out ordinary paid jobs (technician, engineer, manager, industry or company roles, and postdoc posts that are not fellowships). Keep PhD studentships, fellowships, internships, courses and grants.'
+  : `- provider: "${source.name}" unless the page names a different organiser.`}
 - url: the link written on the page for that specific opportunity (links appear as [link: ...]). If this page itself is the opportunity, use the page address. Never make up a link.
-- deadline: the application deadline as YYYY-MM-DD. For conferences use the bursary or travel-grant deadline if there is one, otherwise the registration deadline. If no deadline is written, use "".
+- deadline: the application deadline as YYYY-MM-DD. For conferences use the bursary or travel-grant deadline if there is one, otherwise the registration deadline. If the page gives a relative deadline such as "closes in 11 days", work out the date from today's date. If no deadline is written or it says "open until filled", use "".
 - Leave out anything marked closed, events that have already happened, and money meant for organisations to run meetings or courses.
 - opportunity_type must be one of: ${OPPORTUNITY_TYPES.join('; ')}. Funded fellowships and studentships are "Full Scholarship".
 - disciplines: pick from ${[...disciplines, 'All Life Sciences'].join('; ')}. Use "All Life Sciences" when any life-science field may apply.
