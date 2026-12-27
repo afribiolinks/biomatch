@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://*.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Afribiolink Team Tracker</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <img src="../assets/afribiolink-emblem.webp" alt="" width="44" height="33">
+  <h1>Team Tracker <small>Trial</small></h1>
+  <div id="who" hidden><span id="whoName"></span><button type="button" id="signOut">Sign out</button></div>
+</header>
+<nav id="tabs" aria-label="Sections" hidden></nav>
+<main id="main"><p class="muted">Opening…</p></main>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<noscript>This page needs JavaScript.</noscript>
+<script src="vendor/supabase-2.121.0.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
