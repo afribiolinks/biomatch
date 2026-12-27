@@ -41,9 +41,9 @@ Re-importing a corrected file is safe: rows already in BioMatch are skipped as d
 
 Roles are set in the `team_members` table (`role` = `reviewer` or `admin`). Both rules can be switched off in `app_settings`.
 
-**Four-eyes rule** (`require_second_reviewer` = true): the admin who publishes must be a different person from the one who verified. Any admin can publish anything another team member verified.
+**Single approval** (`require_second_reviewer` = false, since 27 Dec 2026): any admin can open, verify and publish an item alone. Set it back to true to require a second person to publish.
 
-**Platform coordinator exception:** an admin with `can_publish_own = true` in `team_members` may verify and publish the same item alone. Currently: Iyanuoluwa Oyebanji (platform coordinator).
+**Platform coordinator exception:** an admin with `can_publish_own = true` in `team_members` may verify and publish the same item alone. Currently all three admins have it, so they keep single approval even if the four-eyes rule is switched back on.
 
 Current team: Afribiolink Admin, Oluwatunmise Famoyegun and Iyanuoluwa Oyebanji are all **admins**.
 
